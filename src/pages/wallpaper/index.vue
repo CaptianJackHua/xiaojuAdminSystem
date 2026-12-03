@@ -4,8 +4,16 @@
 -->
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { hasPermission } from '@/system/auth'
+
+function ensureManagePermission() {
+  if (hasPermission('app.manage')) return true
+  uni.showToast({ title: '没有仪表配置维护权限', icon: 'none' })
+  return false
+}
 
 // ==================== 类型 ====================
+type WallpaperType = 'image' | 'video' | 'sequence'
 interface WallpaperItem {
   code: string
   preview: string
@@ -50,6 +58,11 @@ interface MeterForm {
   themeMeterVer: string
   themeModemVer: string
   themeBleVer: string
+  // 3A. 动态壁纸能力
+  dynamicWallpaper: boolean
+  dynamicWallpaperType: WallpaperType
+  dynamicFormats: string[]
+  dynamicMaxSizeMb: number | ''
   // 3B. 预置内容
   maxWallpapers: number | ''
   maxSounds: number | ''
@@ -81,6 +94,21 @@ const modelMap: Record<string, string[]> = {
 }
 const carModelList = ['极光A15s测试版', '极光A16', '极光A17', '极光A18 Pro']
 const statusList = ['启用', '停用']
+
+// 动态壁纸类型与格式限制（支持多选）
+const dynamicWallpaperTypes: Array<{ value: WallpaperType; label: string }> = [
+  { value: 'video', label: '视频' },
+  { value: 'sequence', label: '图片序列帧' }
+]
+const wallpaperFormatMap: Record<WallpaperType, string[]> = {
+  image: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
+  video: ['mp4', 'mov', 'avi', 'webm'],
+  sequence: ['png', 'jpg', 'jpeg', 'gif', 'webp']
+}
+
+function defaultFormats(type: WallpaperType) {
+  return type === 'video' ? ['mp4'] : ['png', 'jpg']
+}
 
 // 仪表可选功能项（功能配置清单开关）
 const funcCatalog = [
@@ -154,6 +182,10 @@ const rows = ref<MeterRow[]>([
       themeMeterVer: '1.1.4.0',
       themeModemVer: 'BG95-M3',
       themeBleVer: '5.2',
+      dynamicWallpaper: true,
+      dynamicWallpaperType: 'video',
+      dynamicFormats: ['mp4'],
+      dynamicMaxSizeMb: 10,
       maxWallpapers: 20,
       maxSounds: 10,
       themes: [
@@ -216,6 +248,10 @@ function blankForm(): MeterForm {
     themeMeterVer: '',
     themeModemVer: '',
     themeBleVer: '',
+    dynamicWallpaper: false,
+    dynamicWallpaperType: 'video',
+    dynamicFormats: defaultFormats('video'),
+    dynamicMaxSizeMb: 10,
     maxWallpapers: '',
     maxSounds: '',
     themes: [blankTheme()],
@@ -257,9 +293,12 @@ function confirmFunc() {
 
 const productModels = computed(() => (form.value.vendor ? modelMap[form.value.vendor] ?? [] : []))
 
+const isQuectel = computed(() => form.value.vendor === '移远')
+
 const enabledFuncCount = computed(() => form.value.funcs.filter((f) => f.enabled).length)
 
 function openAdd() {
+  if (!ensureManagePermission()) return
   dialogMode.value = 'add'
   editingRow.value = null
   form.value = blankForm()
@@ -269,9 +308,12 @@ function openAdd() {
 
 // 编辑：与新增使用完全相同的表单结构，仅回填数据
 function openEdit(row: MeterRow) {
+  if (!ensureManagePermission()) return
   dialogMode.value = 'edit'
   editingRow.value = row
-  form.value = row.detail ? JSON.parse(JSON.stringify(row.detail)) : formFromRow(row)
+  form.value = row.detail
+    ? { ...blankForm(), ...JSON.parse(JSON.stringify(row.detail)) }
+    : formFromRow(row)
   activeTab.value = 'basic'
   dialogVisible.value = true
 }
@@ -293,6 +335,10 @@ function formFromRow(row: MeterRow): MeterForm {
     themeMeterVer: '',
     themeModemVer: '',
     themeBleVer: '',
+    dynamicWallpaper: false,
+    dynamicWallpaperType: 'video',
+    dynamicFormats: defaultFormats('video'),
+    dynamicMaxSizeMb: 10,
     maxWallpapers: 20,
     maxSounds: row.maxSound,
     themes: [{ name: row.theme, themeImage: '', styleImage: '', wallpapers: [] }],
@@ -339,6 +385,34 @@ function removeWallpaper(ti: number, wi: number) {
   form.value.themes[ti].wallpapers.splice(wi, 1)
 }
 
+function wallpaperFormatOptions() {
+  return wallpaperFormatMap[form.value.dynamicWallpaperType]
+}
+
+function onDynamicWallpaperChange(event: any) {
+  const enabled = typeof event?.value === 'boolean' ? event.value : !!form.value.dynamicWallpaper
+  form.value.dynamicWallpaper = enabled
+  if (enabled) setDynamicWallpaperType('video')
+}
+
+function setDynamicWallpaperType(type: WallpaperType) {
+  form.value.dynamicWallpaperType = type
+  const allowed = wallpaperFormatMap[type]
+  const kept = form.value.dynamicFormats.filter((format) => allowed.includes(format))
+  form.value.dynamicFormats = kept.length ? kept : defaultFormats(type)
+}
+
+function toggleDynamicFormat(format: string) {
+  const list = form.value.dynamicFormats
+  const index = list.indexOf(format)
+  if (index >= 0) {
+    if (list.length === 1) return
+    list.splice(index, 1)
+  } else {
+    list.push(format)
+  }
+}
+
 function uploadThemeImage(ti: number, field: 'themeImage' | 'styleImage') {
   form.value.themes[ti][field] = `https://cdn.xiaoju.com/theme/t${ti + 1}-${field}.png`
   uni.showToast({ title: '上传成功', icon: 'none' })
@@ -369,11 +443,19 @@ function playSound(item: SoundItem) {
 
 // ==================== 提交 ====================
 function confirmForm() {
+  if (!ensureManagePermission()) return
   if (!form.value.vendor) return uni.showToast({ title: '请选择厂商', icon: 'none' })
   if (!form.value.productModel) return uni.showToast({ title: '请选择产品型号', icon: 'none' })
   if (!form.value.carModels.length) return uni.showToast({ title: '请选择车型', icon: 'none' })
   if (!form.value.meterVersion) return uni.showToast({ title: '请输入仪表软件版本', icon: 'none' })
   if (!form.value.width || !form.value.height) return uni.showToast({ title: '请输入仪表尺寸', icon: 'none' })
+  if (!form.value.themeMeterVer) return uni.showToast({ title: '请输入主题壁纸音效的最低软件版本号', icon: 'none' })
+  if (isQuectel.value && !form.value.themeModemVer) return uni.showToast({ title: '移远厂商需填写 TBox Modem 版本', icon: 'none' })
+  if (isQuectel.value && !form.value.themeBleVer) return uni.showToast({ title: '移远厂商需填写 TBox BLE 版本', icon: 'none' })
+  if (form.value.dynamicWallpaper) {
+    if (!form.value.dynamicFormats.length) return uni.showToast({ title: '请选择动态壁纸支持格式', icon: 'none' })
+    if (!form.value.dynamicMaxSizeMb) return uni.showToast({ title: '请设置动态壁纸文件大小限制', icon: 'none' })
+  }
 
   const size = `${form.value.width}*${form.value.height}`
   const themeName = form.value.themes[0]?.name || '--'
@@ -422,6 +504,7 @@ function confirmForm() {
 }
 
 function onDelete(row: MeterRow) {
+  if (!ensureManagePermission()) return
   uni.showModal({
     title: '提示',
     content: `确认删除「${row.vendor} ${row.productModel}」吗？`,
@@ -486,7 +569,7 @@ function onView(row: MeterRow) {
 
     <!-- 操作区 -->
     <view class="toolbar">
-      <wd-button type="primary" size="small" @click="openAdd">新增</wd-button>
+      <wd-button v-if="hasPermission('app.manage')" type="primary" size="small" @click="openAdd">新增</wd-button>
     </view>
 
     <!-- 列表 -->
@@ -524,8 +607,8 @@ function onView(row: MeterRow) {
           <text class="tag" :class="row.status === '启用' ? 'tag--on' : 'tag--off'">{{ row.status }}</text>
         </text>
         <view class="col col-op">
-          <text class="link-btn danger" @click="onDelete(row)">删除</text>
-          <text class="link-btn" @click="openEdit(row)">编辑</text>
+          <text v-if="hasPermission('app.manage')" class="link-btn danger" @click="onDelete(row)">删除</text>
+          <text v-if="hasPermission('app.manage')" class="link-btn" @click="openEdit(row)">编辑</text>
           <text class="link-btn" @click="onView(row)">查看</text>
         </view>
       </view>
@@ -688,7 +771,7 @@ function onView(row: MeterRow) {
                   <text class="func-name">{{ fn.name }}</text>
                   <input v-model="fn.code" class="func-code" placeholder="指令编码" />
                   <input v-model="fn.value" class="func-code" placeholder="参数值" />
-                  <wd-switch v-model="fn.enabled" size="small" color="#165DFF" />
+                  <wd-switch v-model="fn.enabled" size="small" color="#1677ff" />
                 </view>
               </view>
             </view>
@@ -708,17 +791,70 @@ function onView(row: MeterRow) {
 
               <view class="grid">
                 <view class="field">
-                  <text class="label required">仪表软件版本</text>
-                  <input v-model="form.themeMeterVer" class="input" placeholder="请输入仪表软件版本要求" />
+                  <text class="label required">最低软件版本号</text>
+                  <input v-model="form.themeMeterVer" class="input" placeholder="请输入仪表最低软件版本号" />
                 </view>
-                <view class="field">
-                  <text class="label required">TBox Modem 版本</text>
-                  <input v-model="form.themeModemVer" class="input" placeholder="请输入 TBox Modem 版本要求" />
+                <template v-if="isQuectel">
+                  <view class="field">
+                    <text class="label required">TBox Modem 版本</text>
+                    <input v-model="form.themeModemVer" class="input" placeholder="请输入 TBox Modem 版本要求" />
+                  </view>
+                  <view class="field">
+                    <text class="label required">TBox BLE 版本</text>
+                    <input v-model="form.themeBleVer" class="input" placeholder="请输入 TBox BLE 版本要求" />
+                  </view>
+                </template>
+              </view>
+              <view v-if="!isQuectel" class="version-tip">
+                当前厂商为「{{ form.vendor || '未选择' }}」，非移远厂商无需填写 TBox Modem / TBox BLE 版本，仅维护最低软件版本号即可。
+              </view>
+              <view v-else class="version-tip version-tip--quectel">
+                移远厂商需同时维护 TBox Modem 与 TBox BLE 版本要求。
+              </view>
+
+              <view class="dynamic-block">
+                <view class="wp-line">
+                  <text class="wp-label">动态壁纸</text>
+                  <wd-switch v-model="form.dynamicWallpaper" size="small" color="#1677ff" @change="onDynamicWallpaperChange" />
+                  <text class="wp-hint">{{ form.dynamicWallpaper ? '已开启，可配置视频或图片序列帧' : '关闭后仅支持静态图片壁纸' }}</text>
                 </view>
-                <view class="field">
-                  <text class="label required">TBox BLE 版本</text>
-                  <input v-model="form.themeBleVer" class="input" placeholder="请输入 TBox BLE 版本要求" />
-                </view>
+
+                <template v-if="form.dynamicWallpaper">
+                  <view class="wp-line">
+                    <text class="wp-label">壁纸类型</text>
+                    <view class="choice-list">
+                      <view
+                        v-for="type in dynamicWallpaperTypes"
+                        :key="type.value"
+                        class="choice-chip"
+                        :class="{ active: form.dynamicWallpaperType === type.value }"
+                        @click="setDynamicWallpaperType(type.value)"
+                      >{{ type.label }}</view>
+                    </view>
+                  </view>
+
+                  <view class="wp-line">
+                    <text class="wp-label">支持格式</text>
+                    <view class="choice-list">
+                      <view
+                        v-for="format in wallpaperFormatOptions()"
+                        :key="format"
+                        class="choice-chip"
+                        :class="{ active: form.dynamicFormats.includes(format) }"
+                        @click="toggleDynamicFormat(format)"
+                      >{{ format }}</view>
+                    </view>
+                  </view>
+
+                  <view class="wp-line">
+                    <text class="wp-label">文件大小限制</text>
+                    <view class="wp-size">
+                      <input v-model="form.dynamicMaxSizeMb" class="mini-input" type="number" placeholder="请输入" />
+                      <text class="wp-unit">MB</text>
+                    </view>
+                    <text class="wp-hint">当前类型：{{ dynamicWallpaperTypes.find((item) => item.value === form.dynamicWallpaperType)?.label }}</text>
+                  </view>
+                </template>
               </view>
             </view>
 
@@ -894,16 +1030,21 @@ function onView(row: MeterRow) {
 </template>
 
 <style lang="scss" scoped>
-$primary: #165DFF;
-$text-main: #1d2129;
-$text-2: #4e5969;
-$muted: #86909c;
-$rule: #e5e6eb;
-$danger: #f53f3f;
+$primary: #1677ff;
+$primary-hover: #4096ff;
+$primary-active: #0958d9;
+$primary-light: #e6f4ff;
+$text-main: rgba(0, 0, 0, .88);
+$text-2: rgba(0, 0, 0, .65);
+$muted: rgba(0, 0, 0, .45);
+$rule: #d9d9d9;
+$split: #f0f0f0;
+$danger: #ff4d4f;
+$success: #52c41a;
 
 .page {
   min-height: 100vh;
-  background: #f7f8fa;
+  background: #f5f5f5;
   padding: 24rpx 32rpx 80rpx 242rpx;
   box-sizing: border-box;
 }
@@ -925,8 +1066,9 @@ $danger: #f53f3f;
   gap: 16rpx;
   flex-wrap: wrap;
   background: #fff;
-  border: 2rpx solid $rule;
-  border-radius: 12rpx;
+  border: 2rpx solid $split;
+  border-radius: 16rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, .06);
   padding: 20rpx 24rpx;
 
   picker { flex: 0 0 auto; }
@@ -935,15 +1077,17 @@ $danger: #f53f3f;
 
 .select {
   min-width: 220rpx;
-  height: 60rpx;
-  line-height: 60rpx;
+  height: 64rpx;
+  line-height: 64rpx;
   padding: 0 24rpx;
   border: 2rpx solid $rule;
-  border-radius: 8rpx;
+  border-radius: 12rpx;
   font-size: 24rpx;
   color: $text-main;
   background: #fff;
   box-sizing: border-box;
+  transition: border-color .2s;
+  &:hover { border-color: $primary-hover; }
   &--empty { color: $muted; }
 }
 
@@ -957,8 +1101,9 @@ $danger: #f53f3f;
 /* 表格 */
 .table {
   background: #fff;
-  border: 2rpx solid $rule;
-  border-radius: 12rpx;
+  border: 2rpx solid $split;
+  border-radius: 16rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, .06);
   overflow: hidden;
   font-size: 24rpx;
 }
@@ -972,14 +1117,15 @@ $danger: #f53f3f;
 }
 
 .table-head {
-  background: #f7f8fa;
+  background: #fafafa;
   color: $text-2;
   font-weight: 500;
-  border-bottom: 2rpx solid $rule;
+  border-bottom: 2rpx solid $split;
 }
 
 .table-row {
-  border-bottom: 2rpx solid #f2f3f5;
+  border-bottom: 2rpx solid $split;
+  &:hover { background: #fafafa; }
   &:last-child { border-bottom: none; }
 }
 
@@ -989,19 +1135,22 @@ $danger: #f53f3f;
   color: $text-main;
   word-break: break-all;
 }
-.col-idx { width: 70rpx; flex-shrink: 0; }
-.col-vendor { width: 110rpx; }
-.col-model { width: 150rpx; }
-.col-car { width: 200rpx; }
-.col-fw { width: 150rpx; }
-.col-size { width: 120rpx; }
-.col-theme { width: 170rpx; }
-.col-sound { width: 130rpx; }
-.col-func { width: 130rpx; }
-.col-status { width: 90rpx; }
-.col-op {
+.col-idx { width: 80rpx; flex-shrink: 0; }
+.col-vendor,
+.col-model,
+.col-car,
+.col-fw,
+.col-size,
+.col-theme,
+.col-sound,
+.col-func,
+.col-status {
   flex: 1;
-  min-width: 220rpx;
+  min-width: 0;
+}
+.col-op {
+  width: 220rpx;
+  flex-shrink: 0;
   display: flex;
   justify-content: flex-end;
   gap: 20rpx;
@@ -1023,17 +1172,19 @@ $danger: #f53f3f;
 .tag {
   display: inline-block;
   padding: 4rpx 14rpx;
-  border-radius: 6rpx;
+  border-radius: 12rpx;
   font-size: 22rpx;
-  &--on { color: $primary; background: rgba(22, 93, 255, 0.1); }
-  &--off { color: $muted; background: #f2f3f5; }
-  &--func { color: #00a870; background: rgba(0, 168, 112, 0.1); }
+  &--on { color: $success; background: rgba(82, 196, 26, .1); }
+  &--off { color: $muted; background: #f5f5f5; }
+  &--func { color: $primary; background: $primary-light; }
 }
 
 .link-btn {
   color: $primary;
   font-size: 24rpx;
   cursor: pointer;
+  &:hover { color: $primary-hover; }
+  &:active { color: $primary-active; }
   &.danger { color: $danger; }
 }
 
@@ -1069,7 +1220,7 @@ $danger: #f53f3f;
   border-radius: 8rpx;
   background: #fff;
   cursor: pointer;
-  &--disabled { color: #c9cdd4; cursor: not-allowed; }
+  &--disabled { color: $muted; cursor: not-allowed; }
 }
 
 .pager-num {
@@ -1109,7 +1260,8 @@ $danger: #f53f3f;
   max-width: 1320px;
   max-height: 90vh;
   background: #fff;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
+  box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, .12);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1120,7 +1272,7 @@ $danger: #f53f3f;
   align-items: center;
   justify-content: space-between;
   padding: 24rpx 32rpx;
-  border-bottom: 2rpx solid $rule;
+  border-bottom: 2rpx solid $split;
 }
 
 .dialog-title {
@@ -1140,6 +1292,7 @@ $danger: #f53f3f;
   padding: 24rpx 32rpx;
   overflow-y: auto;
   flex: 1;
+  min-height: 0;
 }
 
 /* Tab 页签 */
@@ -1147,7 +1300,7 @@ $danger: #f53f3f;
   display: flex;
   gap: 8rpx;
   padding: 0 32rpx;
-  border-bottom: 2rpx solid $rule;
+  border-bottom: 2rpx solid $split;
   background: #fff;
 }
 
@@ -1187,14 +1340,14 @@ $danger: #f53f3f;
   justify-content: flex-end;
   gap: 16rpx;
   padding: 20rpx 32rpx;
-  border-top: 2rpx solid $rule;
+  border-top: 2rpx solid $split;
   background: #fff;
 }
 
 /* 区块 */
 .section {
-  border: 2rpx solid $rule;
-  border-radius: 12rpx;
+  border: 2rpx solid $split;
+  border-radius: 16rpx;
   padding: 20rpx 24rpx 24rpx;
   margin-bottom: 24rpx;
   background: #fff;
@@ -1266,15 +1419,17 @@ $danger: #f53f3f;
 
 .input {
   flex: 1;
-  height: 60rpx;
-  line-height: 60rpx;
+  height: 64rpx;
+  line-height: 64rpx;
   padding: 0 20rpx;
   border: 2rpx solid $rule;
-  border-radius: 8rpx;
+  border-radius: 12rpx;
   font-size: 24rpx;
   color: $text-main;
   background: #fff;
   box-sizing: border-box;
+  transition: border-color .2s, box-shadow .2s;
+  &:focus { border-color: $primary; box-shadow: 0 0 0 4rpx rgba(22, 119, 255, .1); outline: none; }
 }
 
 .field picker { flex: 1; }
@@ -1290,27 +1445,30 @@ $danger: #f53f3f;
   flex: 1;
   display: flex;
   align-items: center;
-  height: 60rpx;
+  height: 64rpx;
   border: 2rpx solid $rule;
-  border-radius: 8rpx;
+  border-radius: 12rpx;
   overflow: hidden;
   background: #fff;
+  transition: border-color .2s, box-shadow .2s;
+  &:focus-within { border-color: $primary; box-shadow: 0 0 0 4rpx rgba(22, 119, 255, .1); }
 }
 
 .size-tag {
   width: 52rpx;
   height: 100%;
-  line-height: 56rpx;
+  line-height: 60rpx;
   text-align: center;
-  background: $primary;
-  color: #fff;
+  background: #fafafa;
+  border-right: 2rpx solid $split;
+  color: $text-2;
   font-size: 22rpx;
   flex-shrink: 0;
 }
 
 .size-input {
   flex: 1;
-  height: 56rpx;
+  height: 60rpx;
   padding: 0 12rpx;
   font-size: 24rpx;
   min-width: 0;
@@ -1330,7 +1488,7 @@ $danger: #f53f3f;
 /* 主题卡片 */
 .theme-card {
   border: 2rpx dashed $rule;
-  border-radius: 12rpx;
+  border-radius: 16rpx;
   padding: 20rpx;
   margin-top: 16rpx;
 }
@@ -1398,7 +1556,7 @@ $danger: #f53f3f;
 /* 仪表功能项 */
 .func-count {
   font-size: 22rpx;
-  color: #00a870;
+  color: $success;
   font-weight: 500;
 }
 
@@ -1415,9 +1573,9 @@ $danger: #f53f3f;
   width: calc(33.33% - 12rpx);
   box-sizing: border-box;
   padding: 12rpx 16rpx;
-  border: 2rpx solid $rule;
-  border-radius: 8rpx;
-  background: #fafbfc;
+  border: 2rpx solid $split;
+  border-radius: 12rpx;
+  background: #fff;
 }
 
 .func-name {
@@ -1433,15 +1591,17 @@ $danger: #f53f3f;
 .func-code {
   width: 120rpx;
   flex-shrink: 0;
-  height: 48rpx;
+  height: 64rpx;
   padding: 0 8rpx;
   font-size: 20rpx;
   color: $text-main;
   background: #fff;
   border: 2rpx solid $rule;
-  border-radius: 6rpx;
+  border-radius: 12rpx;
   box-sizing: border-box;
   text-align: center;
+  transition: border-color .2s, box-shadow .2s;
+  &:focus { border-color: $primary; box-shadow: 0 0 0 4rpx rgba(22, 119, 255, .1); outline: none; }
 }
 
 /* 新增功能弹框 */
@@ -1462,8 +1622,8 @@ $danger: #f53f3f;
   width: 760rpx;
   max-width: 560px;
   background: #fff;
-  border-radius: 12rpx;
-  box-shadow: 0 8rpx 40rpx rgba(0, 0, 0, 0.18);
+  border-radius: 16rpx;
+  box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, .12);
   overflow: hidden;
 }
 
@@ -1472,7 +1632,7 @@ $danger: #f53f3f;
   align-items: center;
   justify-content: space-between;
   padding: 22rpx 24rpx;
-  border-bottom: 2rpx solid $rule;
+  border-bottom: 2rpx solid $split;
 }
 
 .mini-dialog-title {
@@ -1514,14 +1674,14 @@ $danger: #f53f3f;
   justify-content: flex-end;
   gap: 16rpx;
   padding: 20rpx 24rpx;
-  border-top: 2rpx solid $rule;
+  border-top: 2rpx solid $split;
 }
 
 /* 子区块 */
 .sub-block {
   margin-top: 20rpx;
   border: 2rpx dashed $rule;
-  border-radius: 10rpx;
+  border-radius: 12rpx;
   padding: 16rpx;
 }
 
@@ -1540,8 +1700,8 @@ $danger: #f53f3f;
 
 /* 内嵌表格 */
 .inner-table {
-  border: 2rpx solid $rule;
-  border-radius: 8rpx;
+  border: 2rpx solid $split;
+  border-radius: 12rpx;
   overflow: hidden;
   background: #fff;
 }
@@ -1556,13 +1716,14 @@ $danger: #f53f3f;
 }
 
 .inner-head {
-  background: #f7f8fa;
+  background: #fafafa;
   color: $text-2;
-  border-bottom: 2rpx solid $rule;
+  border-bottom: 2rpx solid $split;
 }
 
 .inner-row {
-  border-bottom: 2rpx solid #f2f3f5;
+  border-bottom: 2rpx solid $split;
+  &:hover { background: #fafafa; }
   &:last-child { border-bottom: none; }
 }
 
@@ -1581,13 +1742,15 @@ $danger: #f53f3f;
 
 .mini-input {
   width: 100%;
-  height: 52rpx;
+  height: 64rpx;
   padding: 0 12rpx;
   border: 2rpx solid $rule;
-  border-radius: 6rpx;
+  border-radius: 12rpx;
   font-size: 22rpx;
   box-sizing: border-box;
   background: #fff;
+  transition: border-color .2s, box-shadow .2s;
+  &:focus { border-color: $primary; box-shadow: 0 0 0 4rpx rgba(22, 119, 255, .1); outline: none; }
 }
 
 .inner-empty {
@@ -1595,6 +1758,90 @@ $danger: #f53f3f;
   text-align: center;
   color: $muted;
   font-size: 22rpx;
+}
+
+/* 版本要求提示 */
+.version-tip {
+  margin-top: 14rpx;
+  padding: 12rpx 16rpx;
+  color: $text-2;
+  background: #fafafa;
+  border: 2rpx solid $split;
+  border-radius: 10rpx;
+  font-size: 21rpx;
+  line-height: 1.6;
+}
+
+.version-tip--quectel {
+  color: $primary;
+  background: $primary-light;
+  border-color: #91caff;
+}
+
+/* 动态壁纸参数 */
+.dynamic-block {
+  margin-top: 16rpx;
+  padding: 10rpx 16rpx;
+  background: #fafafa;
+  border: 2rpx solid $split;
+  border-radius: 12rpx;
+}
+
+.wp-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  padding: 8rpx 0;
+}
+
+.wp-label {
+  width: 150rpx;
+  flex-shrink: 0;
+  color: $text-2;
+  font-size: 21rpx;
+}
+
+.wp-hint {
+  color: $muted;
+  font-size: 20rpx;
+}
+
+.wp-size {
+  width: 180rpx;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.wp-unit {
+  color: $text-2;
+  font-size: 21rpx;
+}
+
+.choice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+
+.choice-chip {
+  padding: 6rpx 18rpx;
+  color: $text-2;
+  background: #fff;
+  border: 2rpx solid $rule;
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: all .2s;
+
+  &.active {
+    color: $primary;
+    background: $primary-light;
+    border-color: $primary;
+    font-weight: 500;
+  }
 }
 
 .play-btn {
@@ -1613,7 +1860,7 @@ $danger: #f53f3f;
 .progress {
   flex: 1;
   height: 8rpx;
-  background: #f2f3f5;
+  background: $split;
   border-radius: 4rpx;
   overflow: hidden;
 }

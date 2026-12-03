@@ -3,8 +3,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { formatShortTime, Message, parseTime } from '@/message/mock'
 import {
-  canRecall, canSend, currentUser, getConversation, getMessages, getPeer, isFollowing,
-  recallMessage, retryMessage, SendCheck, sendMessage, simulatePeerReply, toggleFollow
+  blockUser, canRecall, canSend, currentUser, getConversation, getMessage, getMessages, getPeer, isFollowing,
+  messageState, recallMessage, retryMessage, SendCheck, sendMessage, simulatePeerReply, toggleFollow, unblockUser
 } from '@/message/store'
 
 const conversationId = ref('')
@@ -19,8 +19,8 @@ const check = computed<SendCheck>(() => conversation.value
   : { ok: false, reason: '会话不存在或已删除', remaining: 0, mutual: false, stranger: true })
 const following = computed(() => !!peer.value && isFollowing(me.value.id, peer.value.id))
 const exhausted = computed(() => check.value.reason === '消息次数已用完，互关后可以继续聊天')
-const showStrangerQuota = computed(() => !!peer.value && !me.value.teen && !peer.value.teen
-  && !check.value.mutual && peer.value.allowStranger && !check.value.reason.includes('拉黑'))
+const showStrangerQuota = computed(() => !!peer.value && !check.value.mutual
+  && peer.value.allowStranger && !check.value.reason.includes('拉黑'))
 const strangerNotice = computed(() => {
   if (!conversation.value || !showStrangerQuota.value) return ''
   if (exhausted.value) return '消息次数已用完，互关后可以继续聊天'
@@ -33,6 +33,9 @@ const inputPlaceholder = computed(() => {
   return '说点什么…'
 })
 const followText = computed(() => check.value.mutual ? '已互关' : following.value ? '已关注' : '关注')
+const blockedByMe = computed(() => !!peer.value && messageState.blocks.some((item) =>
+  item.ownerId === me.value.id && item.targetId === peer.value!.id
+))
 
 onLoad((options) => {
   conversationId.value = options?.id || getConversation('c-2')?.id || ''
@@ -100,6 +103,23 @@ function changeFollow() {
   toggleFollow(peer.value.id)
   uni.showToast({ title: check.value.mutual ? '已互关，可自由聊天' : '关注状态已更新', icon: 'none' })
 }
+function toggleBlock() {
+  const target = peer.value
+  if (!target) return
+  const removing = blockedByMe.value
+  uni.showModal({
+    title: removing ? '移出黑名单' : '拉黑用户',
+    content: removing ? `确定将「${target.nickname}」移出黑名单吗？` : `拉黑「${target.nickname}」后，双向都无法发送私信。`,
+    confirmText: removing ? '移出' : '拉黑',
+    confirmColor: removing ? '#1677FF' : '#FF4D4F',
+    success: (result) => {
+      if (!result.confirm) return
+      if (removing) unblockUser(me.value.id, target.id)
+      else blockUser(me.value.id, target.id)
+      uni.showToast({ title: removing ? '已移出黑名单' : '已拉黑，可在黑名单中移出', icon: 'none' })
+    }
+  })
+}
 function replyDemo() {
   if (!conversation.value) return
   const replied = simulatePeerReply(conversation.value.id)
@@ -109,8 +129,9 @@ function replyDemo() {
   }
   scrollToBottom()
 }
-function toggleTeen() {
-  me.value.teen = !me.value.teen
+function goProfile() {
+  if (!peer.value) return
+  uni.navigateTo({ url: `/pages/message/app/profile?userId=${encodeURIComponent(peer.value.id)}` })
 }
 function goBack() {
   uni.navigateBack({
@@ -129,11 +150,10 @@ function goBack() {
       <view class="page-head">
         <view>
           <text class="page-title">私信聊天</text>
-          <text class="page-sub">消息状态、陌生人额度与青少年权限实时演示</text>
+          <text class="page-sub">消息状态、陌生人额度与拉黑规则实时演示</text>
         </view>
         <view class="head-btns">
           <wd-button plain type="primary" size="small" @click="replyDemo">模拟对方回复</wd-button>
-          <wd-button plain size="small" @click="toggleTeen">切换当前账号青少年</wd-button>
         </view>
       </view>
 
@@ -142,14 +162,17 @@ function goBack() {
           <view v-if="conversation && peer" class="app-screen">
             <view class="chat-nav">
               <text class="back" @click="goBack">返回</text>
-              <view class="peer-summary">
+              <view class="peer-summary" @click="goProfile">
                 <view class="mini-avatar" :style="{ backgroundColor: peer.avatarColor }">{{ peer.nickname.charAt(0) }}</view>
                 <view class="peer-text">
                   <text class="peer-name">{{ peer.nickname }}</text>
                   <text class="peer-relation">{{ check.mutual ? '互关好友' : '陌生人' }}</text>
                 </view>
               </view>
-              <view class="follow-button" :class="{ active: following }" @click="changeFollow">{{ followText }}</view>
+              <view class="nav-actions">
+                <view class="follow-button" :class="{ active: following }" @click="changeFollow">{{ followText }}</view>
+                <view class="block-button" :class="{ blocked: blockedByMe }" @click="toggleBlock">{{ blockedByMe ? '已拉黑' : '拉黑' }}</view>
+              </view>
             </view>
 
             <scroll-view scroll-y class="message-scroll" :scroll-into-view="scrollTarget">
@@ -193,7 +216,7 @@ function goBack() {
                 class="message-input"
                 :disabled="!check.ok"
                 :placeholder="inputPlaceholder"
-                placeholder-style="color:#a9aeb8"
+                placeholder-style="color:rgba(0,0,0,.45)"
                 confirm-type="send"
                 @confirm="submitMessage"
               />
@@ -211,47 +234,49 @@ function goBack() {
 </template>
 
 <style lang="scss" scoped>
-.page { min-height: 100vh; padding: 24rpx 32rpx 40rpx 242rpx; box-sizing: border-box; background: #f7f8fa; }
-.breadcrumb { display: flex; gap: 6rpx; color: #86909c; font-size: 24rpx; .sep { color: #c9cdd4; } .cur { color: #1d2129; } }
+.page { min-height: 100vh; box-sizing: border-box; background: #f5f5f5; }
+.breadcrumb { display: flex; gap: 6rpx; color: rgba(0, 0, 0, 0.45); font-size: 24rpx; .sep { color: rgba(0, 0, 0, 0.45); } .cur { color: rgba(0, 0, 0, 0.88); } }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; margin: 24rpx 0 20rpx; }
-.page-title { display: block; color: #1d2129; font-size: 44rpx; font-weight: 700; }
-.page-sub { display: block; margin-top: 10rpx; color: #86909c; font-size: 24rpx; }
 .head-btns { display: flex; gap: 16rpx; }
 .demo-stage { display: flex; justify-content: center; padding: 12rpx 0 32rpx; }
 
-.app-screen { height: 100%; display: flex; flex-direction: column; background: #f7f8fa; color: #1d2129; }
-.chat-nav { height: 64px; flex-shrink: 0; padding: 0 14px; box-sizing: border-box; display: flex; align-items: center; background: #fff; border-bottom: 1px solid #f2f3f5; }
-.back { width: 44px; flex-shrink: 0; color: #4e5969; font-size: 12px; }
+.app-screen { height: 100%; display: flex; flex-direction: column; background: #f5f5f5; color: rgba(0, 0, 0, 0.88); }
+.chat-nav { height: 64px; flex-shrink: 0; padding: 0 14px; box-sizing: border-box; display: flex; align-items: center; background: #fff; border-bottom: 1px solid #f0f0f0; }
+.back { width: 44px; flex-shrink: 0; color: rgba(0, 0, 0, 0.65); font-size: 12px; }
 .peer-summary { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; }
 .mini-avatar { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 14px; font-weight: 600; }
 .peer-text { min-width: 0; margin-left: 8px; }
 .peer-name { display: block; max-width: 100px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 600; }
-.peer-relation { display: block; margin-top: 2px; color: #86909c; font-size: 9px; }
-.follow-button { min-width: 48px; height: 26px; box-sizing: border-box; padding: 0 9px; border: 1px solid #165DFF; border-radius: 14px; color: #165DFF; font-size: 11px; line-height: 24px; text-align: center; }
-.follow-button.active { color: #4e5969; border-color: #d8dbe0; background: #f7f8fa; }
+.peer-relation { display: block; margin-top: 2px; color: rgba(0, 0, 0, 0.45); font-size: 9px; }
+.nav-actions { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+.follow-button { min-width: 48px; height: 26px; box-sizing: border-box; padding: 0 9px; border: 1px solid #1677ff; border-radius: 14px; color: #1677ff; font-size: 11px; line-height: 24px; text-align: center; }
+.follow-button.active { color: rgba(0, 0, 0, 0.65); border-color: #d9d9d9; background: #fafafa; }
+.block-button { min-width: 42px; height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid #ff4d4f; border-radius: 14px; color: #ff4d4f; font-size: 10px; line-height: 24px; text-align: center; }
+.block-button.blocked { color: #fff; background: #ff4d4f; }
 .message-scroll { flex: 1; min-height: 0; }
 .message-list { padding: 14px 14px 20px; box-sizing: border-box; }
-.message-empty { padding: 80px 0; color: #a9aeb8; font-size: 12px; text-align: center; }
-.time-divider { margin: 8px 0 16px; color: #a9aeb8; font-size: 10px; text-align: center; }
+.message-empty { padding: 80px 0; color: rgba(0, 0, 0, 0.45); font-size: 12px; text-align: center; }
+.time-divider { margin: 8px 0 16px; color: rgba(0, 0, 0, 0.45); font-size: 10px; text-align: center; }
 .message-row { margin-bottom: 16px; display: flex; align-items: flex-start; }
 .message-row.own { flex-direction: row-reverse; }
 .message-avatar { width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; }
 .message-content { max-width: 72%; margin: 0 9px; display: flex; flex-direction: column; align-items: flex-start; }
 .own .message-content { align-items: flex-end; }
-.bubble { padding: 10px 12px; border-radius: 4px 14px 14px 14px; color: #1d2129; background: #fff; box-shadow: 0 1px 3px rgba(29, 33, 41, 0.04); font-size: 13px; line-height: 20px; word-break: break-all; }
-.own .bubble { border-radius: 14px 4px 14px 14px; color: #fff; background: #165DFF; }
-.message-status { margin-top: 5px; color: #a9aeb8; font-size: 9px; }
-.message-status.failed { color: #f53f3f; }
-.recalled { margin: 10px 0 16px; color: #a9aeb8; font-size: 10px; text-align: center; }
-.stranger-notice, .restriction-notice { flex-shrink: 0; padding: 8px 14px; box-sizing: border-box; color: #b25f00; background: #fff7e8; border-top: 1px solid #ffefd1; font-size: 11px; line-height: 17px; text-align: center; }
-.stranger-notice.exhausted { color: #f53f3f; background: #fff1f0; border-color: #ffe1df; }
-.restriction-notice { color: #86909c; background: #f2f3f5; border-color: #e5e6eb; }
-.composer { flex-shrink: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); box-sizing: border-box; display: flex; align-items: center; gap: 9px; background: #fff; border-top: 1px solid #e5e6eb; }
-.composer.disabled { background: #f7f8fa; }
-.message-input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; box-sizing: border-box; border-radius: 19px; color: #1d2129; background: #f2f3f5; font-size: 12px; }
-.composer.disabled .message-input { color: #a9aeb8; background: #e5e6eb; }
-.send-button { width: 54px; height: 34px; flex-shrink: 0; border-radius: 17px; color: #fff; background: #165DFF; font-size: 12px; line-height: 34px; text-align: center; }
-.send-button.disabled { color: #a9aeb8; background: #e5e6eb; }
-.missing-state { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; color: #86909c; font-size: 14px; }
-.missing-back { color: #165DFF; font-size: 12px; }
+.bubble { padding: 10px 12px; border: 1px solid #f0f0f0; border-radius: 4px 14px 14px 14px; color: rgba(0, 0, 0, 0.88); background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); font-size: 13px; line-height: 20px; word-break: break-all; }
+.own .bubble { border-radius: 14px 4px 14px 14px; color: #fff; background: #1677ff; border-color: #1677ff; }
+.message-status { margin-top: 5px; color: rgba(0, 0, 0, 0.45); font-size: 9px; }
+.message-status.failed { color: #ff4d4f; }
+.recalled { margin: 10px 0 16px; color: rgba(0, 0, 0, 0.45); font-size: 10px; text-align: center; }
+.stranger-notice, .restriction-notice { flex-shrink: 0; padding: 8px 14px; box-sizing: border-box; color: #faad14; background: #fffbe6; border-top: 1px solid #ffe58f; font-size: 11px; line-height: 17px; text-align: center; }
+.stranger-notice.exhausted { color: #ff4d4f; background: #fff2f0; border-color: #ffccc7; }
+.restriction-notice { color: rgba(0, 0, 0, 0.45); background: #fafafa; border-color: #f0f0f0; }
+.composer { flex-shrink: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); box-sizing: border-box; display: flex; align-items: center; gap: 9px; background: #fff; border-top: 1px solid #f0f0f0; }
+.composer.disabled { background: #fafafa; }
+.message-input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; box-sizing: border-box; border-radius: 19px; color: rgba(0, 0, 0, 0.88); background: #f5f5f5; font-size: 12px; }
+.composer.disabled .message-input { color: rgba(0, 0, 0, 0.45); background: #f0f0f0; }
+.send-button { width: 54px; height: 34px; flex-shrink: 0; border-radius: 17px; color: #fff; background: #1677ff; font-size: 12px; line-height: 34px; text-align: center; }
+.send-button:not(.disabled):active { background: #0958d9; }
+.send-button.disabled { color: rgba(0, 0, 0, 0.45); background: #f0f0f0; }
+.missing-state { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; color: rgba(0, 0, 0, 0.45); font-size: 14px; }
+.missing-back { color: #1677ff; font-size: 12px; }
 </style>

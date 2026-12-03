@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useDialog } from '@wot-ui/ui/components/wd-dialog'
 import { PUNISH_LABEL, PunishAction, ReportStatus } from '@/message/mock'
 import { getMessage, getUser, messageState, resolveReport } from '@/message/store'
+import { hasPermission } from '@/system/auth'
 
 const resolveDialog = useDialog('message-admin-report')
 const activeTab = ref<ReportStatus>('pending')
@@ -20,6 +21,10 @@ function switchTab(tab: ReportStatus) {
 }
 
 async function handleReport(ticketId: string, targetId: string, action: PunishAction) {
+  if (!hasPermission('message.manage')) {
+    uni.showToast({ title: '没有举报处理权限', icon: 'none' })
+    return
+  }
   const label = PUNISH_LABEL[action]
   const target = getUser(targetId)
   try {
@@ -140,7 +145,7 @@ function previewImage(urls: string[], current: string) {
             </view>
           </view>
 
-          <view v-if="ticket.status === 'pending'" class="ticket-actions">
+          <view v-if="ticket.status === 'pending' && hasPermission('message.manage')" class="ticket-actions">
             <text class="action-tip">处理后工单进入已处理，账号处罚立即生效</text>
             <view class="action-buttons">
               <wd-button plain type="primary" size="small" @click="handleReport(ticket.id, ticket.targetId, 'warn')">警告</wd-button>
@@ -150,7 +155,7 @@ function previewImage(urls: string[], current: string) {
             </view>
           </view>
 
-          <view v-else class="records-block">
+          <view v-else-if="ticket.status === 'handled'" class="records-block">
             <view class="records-title">处理记录 <text>{{ ticket.records.length }} 条</text></view>
             <view v-if="ticket.records.length" class="record-list">
               <view v-for="record in ticket.records" :key="record.id" class="record-item">
@@ -171,7 +176,7 @@ function previewImage(urls: string[], current: string) {
       </view>
 
       <view v-else class="empty-card">
-        <wd-icon name="check" size="64rpx" color="#c9cdd4" />
+        <wd-icon name="check" size="64rpx" color="#d9d9d9" />
         <text class="empty-title">{{ activeTab === 'pending' ? '暂无待处理举报' : '暂无已处理举报' }}</text>
         <text class="empty-desc">{{ activeTab === 'pending' ? '当前举报工单均已处理完成' : '处理举报后，记录会展示在这里' }}</text>
       </view>
@@ -181,27 +186,26 @@ function previewImage(urls: string[], current: string) {
 </template>
 
 <style lang="scss" scoped>
-$primary: #165DFF; $primary-light: #eef4ff;
-$text-main: #1d2129; $text-2: #4e5969; $muted: #86909c; $muted-2: #a9aeb8;
-$rule: #e5e6eb; $bg-page: #f7f8fa;
+$primary: #1677ff; $primary-hover: #4096ff; $primary-active: #0958d9; $primary-light: #e6f4ff;
+$text-main: rgba(0, 0, 0, 0.88); $text-2: rgba(0, 0, 0, 0.65); $muted: rgba(0, 0, 0, 0.45); $muted-2: rgba(0, 0, 0, 0.45);
+$rule: #d9d9d9; $split: #f0f0f0; $bg-page: #f5f5f5; $bg-secondary: #fafafa;
+$success: #52c41a; $warning: #faad14; $error: #ff4d4f;
 
-.page { min-height: 100vh; padding: 24rpx 32rpx 40rpx 242rpx; background: $bg-page; box-sizing: border-box; }
+.page { min-height: 100vh; background: $bg-page; box-sizing: border-box; }
 .breadcrumb { display: flex; gap: 6rpx; color: $muted; font-size: 24rpx; .sep { color: $muted-2; } .cur { color: $text-main; } }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; margin: 24rpx 0 20rpx; }
-.page-title { display: block; color: $text-main; font-size: 44rpx; font-weight: 700; }
-.page-sub { display: block; margin-top: 10rpx; color: $muted; font-size: 24rpx; }
-.tabs-card { display: flex; gap: 8rpx; margin-bottom: 16rpx; padding: 8rpx; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; }
-.tab { display: flex; align-items: center; justify-content: center; gap: 10rpx; min-width: 190rpx; padding: 14rpx 24rpx; color: $text-2; font-size: 25rpx; border-radius: 8rpx; cursor: pointer; &.active { color: $primary; font-weight: 600; background: $primary-light; } }
-.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 34rpx; height: 34rpx; padding: 0 8rpx; color: $muted; font-size: 19rpx; background: #f2f3f5; border-radius: 18rpx; box-sizing: border-box; }
+.tabs-card { display: flex; gap: 8rpx; margin-bottom: 16rpx; padding: 8rpx; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04); }
+.tab { display: flex; align-items: center; justify-content: center; gap: 10rpx; min-width: 190rpx; padding: 14rpx 24rpx; color: $text-2; font-size: 25rpx; border-radius: 12rpx; cursor: pointer; transition: color 0.2s, background 0.2s; &:hover { color: $primary-hover; } &.active { color: $primary; font-weight: 600; background: $primary-light; } }
+.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 34rpx; height: 34rpx; padding: 0 8rpx; color: $muted; font-size: 19rpx; background: $split; border-radius: 18rpx; box-sizing: border-box; }
 .tab.active .tab-count { color: #fff; background: $primary; }
 .ticket-list { display: flex; flex-direction: column; gap: 16rpx; }
-.ticket-card, .empty-card { background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; }
+.ticket-card, .empty-card { background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04); }
 .ticket-card { overflow: hidden; }
-.ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 18rpx 24rpx; background: #fafbfc; border-bottom: 2rpx solid $rule; }
+.ticket-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 18rpx 24rpx; background: $bg-secondary; border-bottom: 2rpx solid $split; }
 .ticket-title-wrap { display: flex; align-items: center; gap: 10rpx; }
 .ticket-id { color: $text-main; font-size: 28rpx; font-weight: 600; }
-.type-tag { padding: 3rpx 12rpx; color: #f77234; font-size: 20rpx; background: #fff7e8; border-radius: 4rpx; }
-.status-tag { padding: 3rpx 12rpx; color: #f53f3f; font-size: 20rpx; background: #ffece8; border-radius: 20rpx; &.handled { color: #00b42a; background: #e8ffea; } }
+.type-tag { padding: 3rpx 12rpx; color: $warning; font-size: 20rpx; background: #fffbe6; border: 2rpx solid #ffe58f; border-radius: 8rpx; }
+.status-tag { padding: 3rpx 12rpx; color: $error; font-size: 20rpx; background: #fff2f0; border: 2rpx solid #ffccc7; border-radius: 12rpx; &.handled { color: $success; background: #f6ffed; border-color: #b7eb8f; } }
 .created-at { color: $muted; font-size: 20rpx; }
 .ticket-body { padding: 20rpx 24rpx; }
 .parties { display: flex; align-items: center; gap: 24rpx; margin-bottom: 18rpx; }
@@ -212,30 +216,30 @@ $rule: #e5e6eb; $bg-page: #f7f8fa;
 .party-name { display: block; color: $text-main; font-size: 24rpx; font-weight: 500; }
 .party-id { display: block; margin-top: 2rpx; color: $muted; font-size: 18rpx; }
 .party-arrow { color: $muted-2; font-size: 26rpx; }
-.conversation-link { margin-left: auto; color: $primary; font-size: 22rpx; cursor: pointer; }
-.evidence-box { padding: 16rpx 18rpx; background: #f7f8fa; border-left: 4rpx solid $primary; border-radius: 6rpx; }
+.conversation-link { margin-left: auto; color: $primary; font-size: 22rpx; cursor: pointer; &:hover { color: $primary-hover; } &:active { color: $primary-active; } }
+.evidence-box { padding: 16rpx 18rpx; background: $bg-secondary; border-left: 4rpx solid $primary; border-radius: 12rpx; }
 .box-title { margin-bottom: 10rpx; color: $text-2; font-size: 20rpx; font-weight: 600; }
 .message-meta { display: flex; justify-content: space-between; gap: 16rpx; color: $muted; font-size: 19rpx; }
 .message-content { display: block; margin-top: 8rpx; color: $text-main; font-size: 24rpx; line-height: 1.6; white-space: pre-wrap; }
-.recalled-text { display: block; margin-top: 6rpx; color: #f77234; font-size: 19rpx; }
+.recalled-text { display: block; margin-top: 6rpx; color: $warning; font-size: 19rpx; }
 .no-evidence { color: $muted; font-size: 22rpx; }
 .note-row, .screenshot-row { display: flex; align-items: flex-start; gap: 20rpx; margin-top: 16rpx; }
 .note-label { flex-shrink: 0; width: 110rpx; color: $muted; font-size: 21rpx; }
 .note-content { flex: 1; color: $text-2; font-size: 22rpx; line-height: 1.55; }
 .screenshots { display: flex; gap: 10rpx; flex-wrap: wrap; }
-.screenshot { width: 132rpx; height: 132rpx; background: #f2f3f5; border-radius: 8rpx; }
+.screenshot { width: 132rpx; height: 132rpx; background: $split; border-radius: 12rpx; }
 .no-screenshot { color: $muted-2; font-size: 21rpx; }
-.ticket-actions { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 16rpx 24rpx; background: #fafbfc; border-top: 2rpx solid $rule; }
+.ticket-actions { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; padding: 16rpx 24rpx; background: $bg-secondary; border-top: 2rpx solid $split; }
 .action-tip { color: $muted; font-size: 20rpx; }
 .action-buttons { display: flex; gap: 10rpx; flex-wrap: wrap; }
-.records-block { padding: 16rpx 24rpx 20rpx; background: #fafbfc; border-top: 2rpx solid $rule; }
+.records-block { padding: 16rpx 24rpx 20rpx; background: $bg-secondary; border-top: 2rpx solid $split; }
 .records-title { color: $text-main; font-size: 23rpx; font-weight: 600; text { margin-left: 8rpx; color: $muted; font-size: 19rpx; font-weight: 400; } }
 .record-list { margin-top: 12rpx; }
 .record-item { display: flex; gap: 12rpx; padding: 10rpx 0; }
 .record-dot { flex-shrink: 0; width: 12rpx; height: 12rpx; margin-top: 10rpx; background: $primary; border-radius: 50%; }
 .record-content { flex: 1; }
 .record-head { display: flex; align-items: center; gap: 12rpx; }
-.record-action { padding: 2rpx 10rpx; color: $primary; font-size: 19rpx; background: $primary-light; border-radius: 4rpx; }
+.record-action { padding: 2rpx 10rpx; color: $primary; font-size: 19rpx; background: $primary-light; border-radius: 8rpx; }
 .record-operator { color: $text-2; font-size: 20rpx; }
 .record-time { margin-left: auto; color: $muted; font-size: 19rpx; }
 .record-note { display: block; margin-top: 6rpx; color: $text-2; font-size: 21rpx; }

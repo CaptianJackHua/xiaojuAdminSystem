@@ -1,82 +1,81 @@
-<!-- 全局左侧菜单栏：支持主菜单 + 分组子菜单 -->
 <script setup lang="ts">
-interface MenuItem {
-  key: string
-  label: string
-  url: string
-}
-interface MenuGroup {
-  key: string
-  label: string
-  items: MenuItem[]
+import { computed, onMounted } from 'vue'
+import { AppEnd, getAllNavigationItems, getFirstAccessiblePath, getNavigationEnd, getNavigationGroups, LOGIN_PATH } from '@/system/navigation'
+import { currentAdmin, currentRoles, hasPermission, logout } from '@/system/auth'
+
+const props = defineProps<{ active?: string }>()
+
+const currentItem = computed(() => getAllNavigationItems().find((item) => item.key === props.active))
+const activeMenuKey = computed(() => currentItem.value?.parentKey || currentItem.value?.key)
+const currentEnd = computed<AppEnd>(() => currentItem.value ? getNavigationEnd(currentItem.value.path) || 'admin' : 'admin')
+const groups = computed(() => getNavigationGroups(currentEnd.value)
+  .map((group) => ({ ...group, items: group.items.filter((item) => hasPermission(item.permission)) }))
+  .filter((group) => group.items.length))
+
+function go(path: string) {
+  if (path === currentItem.value?.path) return
+  uni.reLaunch({ url: path })
 }
 
-defineProps<{ active?: string }>()
-
-const groups: MenuGroup[] = [
-  {
-    key: 'func',
-    label: '功能配置',
-    items: [
-      { key: 'app', label: 'APP 功能配置', url: '/pages/index/index' },
-      { key: 'meter', label: '仪表功能配置', url: '/pages/wallpaper/index' }
-    ]
-  },
-  {
-    key: 'theme',
-    label: '主题配置',
-    items: [
-      { key: 'theme-list', label: '主题库', url: '/pages/theme/list' },
-      { key: 'theme-editor', label: '皮肤编辑器', url: '/pages/theme/editor' },
-      { key: 'theme-preview', label: '预览与真机', url: '/pages/theme/preview' },
-      { key: 'theme-release', label: '发布中心', url: '/pages/theme/release' }
-    ]
-  },
-  {
-    key: 'message-app',
-    label: '私信管理 · APP演示',
-    items: [
-      { key: 'msg-app-conversations', label: '私信会话列表', url: '/pages/message/app/conversations' },
-      { key: 'msg-app-chat', label: '聊天详情', url: '/pages/message/app/chat' },
-      { key: 'msg-app-profile', label: '用户主页私信入口', url: '/pages/message/app/profile' },
-      { key: 'msg-app-blocks', label: '拉黑管理', url: '/pages/message/app/blocks' },
-      { key: 'msg-app-report', label: '举报提交', url: '/pages/message/app/report' }
-    ]
-  },
-  {
-    key: 'message-admin',
-    label: '私信管理 · 后台管理',
-    items: [
-      { key: 'msg-admin-conversations', label: '私信会话查询', url: '/pages/message/admin/conversations' },
-      { key: 'msg-admin-detail', label: '后台消息查看', url: '/pages/message/admin/detail' },
-      { key: 'msg-admin-reports', label: '举报工单列表', url: '/pages/message/admin/reports' },
-      { key: 'msg-admin-config', label: '后台配置', url: '/pages/message/admin/config' }
-    ]
+function switchEnd(end: AppEnd) {
+  if (end === currentEnd.value) return
+  const path = getFirstAccessiblePath(end, hasPermission)
+  if (!path) {
+    uni.showToast({ title: '当前账号没有该端访问权限', icon: 'none' })
+    return
   }
-]
-
-function go(item: MenuItem, active?: string) {
-  if (item.key === active) return
-  uni.reLaunch({ url: item.url })
+  uni.reLaunch({ url: path })
 }
 
-function isActive(itemKey: string, active?: string) {
-  return itemKey === active
+function signOut() {
+  logout()
+  uni.reLaunch({ url: LOGIN_PATH })
 }
+
+onMounted(() => {
+  if (!currentAdmin.value) {
+    uni.reLaunch({ url: LOGIN_PATH })
+    return
+  }
+  if (currentItem.value && !hasPermission(currentItem.value.permission)) {
+    const path = getFirstAccessiblePath(currentEnd.value, hasPermission) || getFirstAccessiblePath('admin', hasPermission)
+    if (path) uni.reLaunch({ url: path })
+  }
+})
 </script>
 
 <template>
-  <view class="side">
-    <view class="side-brand">小驹GO管理后台</view>
+  <view class="topbar">
+    <view class="topbar-brand">小驹 GO</view>
+    <view class="end-switch">
+      <view class="end-option" :class="{ active: currentEnd === 'admin' }" @click="switchEnd('admin')">管理端</view>
+      <view class="end-option" :class="{ active: currentEnd === 'app' }" @click="switchEnd('app')">前端 App</view>
+    </view>
+    <view class="topbar-divider" />
+    <text class="current-page">{{ currentItem?.label || '管理后台' }}</text>
+    <view class="account-area">
+      <view class="account-avatar">{{ currentAdmin?.name?.slice(0, 1) || '管' }}</view>
+      <view class="account-info">
+        <text class="account-name">{{ currentAdmin?.name || '未登录' }}</text>
+        <text class="account-role">{{ currentRoles.map((role) => role.name).join(' / ') || '无可用角色' }}</text>
+      </view>
+      <view class="logout-button" @click="signOut">退出登录</view>
+    </view>
+  </view>
 
+  <view class="side" :class="{ 'side--app': currentEnd === 'app' }">
+    <view v-if="currentEnd === 'app'" class="app-side-tip">
+      <text class="app-side-title">App 功能预览</text>
+      <text class="app-side-desc">选择功能后在右侧手机中演示</text>
+    </view>
     <view v-for="group in groups" :key="group.key" class="side-group">
-      <view class="side-group-title">{{ group.label }}</view>
+      <view v-if="currentEnd === 'admin'" class="side-group-title">{{ group.label }}</view>
       <view
         v-for="item in group.items"
         :key="item.key"
         class="side-item"
-        :class="{ 'side-item--active': isActive(item.key, active) }"
-        @click="go(item, active)"
+        :class="{ 'side-item--active': item.key === activeMenuKey }"
+        @click="go(item.path)"
       >
         {{ item.label }}
       </view>
@@ -85,65 +84,75 @@ function isActive(itemKey: string, active?: string) {
 </template>
 
 <style lang="scss" scoped>
+.topbar {
+  position: fixed;
+  z-index: 120;
+  inset: 0 0 auto;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  color: rgba(0, 0, 0, .88);
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+  box-sizing: border-box;
+}
+.topbar-brand {
+  width: 208px;
+  height: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  color: #1677ff;
+  background: #fff;
+  border-right: 1px solid #f0f0f0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  box-sizing: border-box;
+}
+.end-switch { display: flex; gap: 2px; margin-left: 24px; padding: 3px; background: #f5f5f5; border-radius: 6px; }
+.end-option { min-width: 80px; padding: 6px 14px; text-align: center; color: rgba(0,0,0,.65); font-size: 14px; line-height: 20px; border-radius: 4px; cursor: pointer; box-sizing: border-box; transition: all .2s; }
+.end-option:hover { color: #1677ff; }
+.end-option.active { color: #1677ff; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); font-weight: 500; }
+.topbar-divider { width: 1px; height: 20px; margin: 0 20px; background: #f0f0f0; }
+.current-page { color: rgba(0,0,0,.65); font-size: 14px; }
+.account-area { margin-left: auto; height: 100%; padding: 0 24px; display: flex; align-items: center; gap: 10px; }
+.account-avatar { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #1677ff; background: #e6f4ff; border-radius: 50%; font-size: 14px; font-weight: 500; }
+.account-info { display: flex; flex-direction: column; gap: 1px; }
+.account-name { color: rgba(0,0,0,.88); font-size: 13px; font-weight: 500; }
+.account-role { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(0,0,0,.45); font-size: 11px; }
+.logout-button { margin-left: 8px; padding: 5px 8px; color: rgba(0,0,0,.65); border-radius: 4px; font-size: 13px; cursor: pointer; transition: all .2s; }
+.logout-button:hover { color: #1677ff; background: #e6f4ff; }
 .side {
   position: fixed;
   left: 0;
-  top: 0;
+  top: 64px;
   bottom: 0;
-  width: 210rpx;
-  background: #1b2836;
+  width: 208px;
+  background: #fff;
+  border-right: 1px solid #f0f0f0;
   z-index: 100;
   overflow-y: auto;
-  padding-bottom: 24rpx;
+  padding: 12px 0 24px;
   box-sizing: border-box;
 }
-
-.side-brand {
-  height: 96rpx;
-  line-height: 96rpx;
-  padding: 0 24rpx;
-  font-size: 26rpx;
-  font-weight: 600;
-  color: #fff;
-  letter-spacing: 1rpx;
-  border-bottom: 2rpx solid rgba(255, 255, 255, 0.08);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.side-group { margin-top: 8rpx; }
-.side-group-title {
-  height: 56rpx;
-  line-height: 56rpx;
-  padding: 0 24rpx;
-  font-size: 20rpx;
-  color: #6b7785;
-  letter-spacing: 1rpx;
-  text-transform: uppercase;
-}
-
-.side-item {
-  height: 72rpx;
-  line-height: 72rpx;
-  padding: 0 24rpx;
-  font-size: 24rpx;
-  color: #c2cbd6;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background 0.15s;
-
-  &:active {
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  &--active {
-    background: #2f6bff;
-    color: #fff;
-    font-weight: 500;
-    border-left: 4rpx solid #7aa5ff;
-  }
+.side-group { margin-top: 8px; }
+.side-group-title { padding: 10px 24px 6px; color: rgba(0,0,0,.45); font-size: 12px; line-height: 20px; }
+.side-item { position: relative; min-height: 40px; margin: 4px 8px; padding: 10px 12px 10px 16px; color: rgba(0,0,0,.65); font-size: 14px; line-height: 20px; border-radius: 6px; cursor: pointer; transition: all .2s; box-sizing: border-box; }
+.side-item:hover { color: #1677ff; background: #f5f5f5; }
+.side-item--active { color: #1677ff; background: #e6f4ff; box-shadow: inset 3px 0 0 #1677ff; font-weight: 500; }
+.side--app { padding-top: 12px; }
+.app-side-tip { margin: 0 12px 12px; padding: 12px; background: #fafafa; border: 1px solid #f0f0f0; border-radius: 6px; }
+.app-side-title { display: block; color: rgba(0,0,0,.88); font-size: 13px; font-weight: 500; }
+.app-side-desc { display: block; margin-top: 4px; color: rgba(0,0,0,.45); font-size: 11px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .topbar-brand { width: 160px; padding: 0 16px; font-size: 16px; }
+  .side { width: 160px; }
+  .end-switch { margin-left: 12px; }
+  .end-option { min-width: 64px; padding: 6px 8px; font-size: 12px; }
+  .topbar-divider, .current-page, .account-info { display: none; }
+  .account-area { padding: 0 12px; }
+  .logout-button { margin-left: 0; }
 }
 </style>

@@ -5,9 +5,22 @@
 import { ref, computed } from 'vue'
 import {
   mockThemes, ThemeType, ThemeStatus, ThemePlatform,
-  STATUS_LABEL, STATUS_COLOR, PLATFORM_LABEL, SkinTheme,
-  TYPE_PARAMS, ThemeTypeParam, mockCarModels, mockTerminals
+  STATUS_LABEL, STATUS_COLOR, SkinTheme,
+  TYPE_PARAMS
 } from '@/theme/mock'
+import { getDictItems, getDictLabel, useDictOptions } from '@/system/dict'
+import { hasPermission } from '@/system/auth'
+
+const typeOptions = useDictOptions('theme_type')
+const platformOptions = useDictOptions('theme_platform')
+const typeList = computed(() => typeOptions.value.map((item) => item.value))
+const selectablePlatforms = computed(() => platformOptions.value.filter((item) => item.value !== 'all'))
+const carModels = computed(() => getDictItems('car_model').map((item) => ({
+  id: item.value, name: item.label, year: item.extra.year || '', tags: (item.extra.tags || '').split(',').filter(Boolean)
+})))
+const terminals = computed(() => getDictItems('terminal').map((item) => ({ id: item.value, name: item.label, type: item.extra.type || '' })))
+function typeLabel(value: string) { return getDictLabel('theme_type', value) }
+function paramsFor(type: string) { return TYPE_PARAMS[type] || [] }
 
 // ---------- 筛选 ----------
 const kw = ref('')
@@ -17,9 +30,7 @@ const filterPlatform = ref<ThemePlatform | ''>('')
 const filterDateFrom = ref('')
 const filterDateTo = ref('')
 
-const typeList: ThemeType[] = ['节日', '活动', '季节', '日常', '联名']
 const statusList: ThemeStatus[] = ['draft', 'gray', 'online', 'offline']
-const platformList: ThemePlatform[] = ['ios', 'android', 'all']
 
 const list = computed<SkinTheme[]>(() => {
   const k = kw.value.trim().toLowerCase()
@@ -39,7 +50,7 @@ function statusTag(status: ThemeStatus) {
 }
 function platformText(platforms: ThemePlatform[]) {
   if (platforms.length === 2) return '全平台'
-  return platforms.map((p) => PLATFORM_LABEL[p]).join(' / ')
+  return platforms.map((p) => getDictLabel('theme_platform', p)).join(' / ')
 }
 function resetFilter() {
   kw.value = filterType.value = filterStatus.value = filterPlatform.value = ''
@@ -57,7 +68,7 @@ const typeParams = ref<Record<string, string>>({})
 function switchType(t: ThemeType) {
   selectedType.value = t
   typeParams.value = {}
-  TYPE_PARAMS[t].forEach((p) => { if (p.default) typeParams.value[p.key] = p.default })
+  paramsFor(t).forEach((p) => { if (p.default) typeParams.value[p.key] = p.default })
 }
 switchType('节日') // 初始化
 
@@ -69,18 +80,22 @@ function openDetail(t: SkinTheme) { detailItem.value = t; showDetail.value = tru
 // ---------- 新建皮肤 Drawer ----------
 const showNew = ref(false)
 function openNew() {
-  form.name = ''; form.code = ''; form.type = '节日'
-  form.platforms = ['ios', 'android']
-  form.colorPrimary = '#E83A30'; form.colorSecondary = '#F7B500'; form.colorBg = '#FFF6EC'; form.colorText = '#1D2129'
-  form.effectiveTime = ''; form.grayRatio = 5
-  form.carModels = []; form.terminals = []; form.remark = ''
-  form.typeParams = {}
+  if (!hasPermission('theme.manage')) {
+    uni.showToast({ title: '没有新建主题权限', icon: 'none' })
+    return
+  }
+  form.value.name = ''; form.value.code = ''; form.value.type = typeList.value[0] || '节日'
+  form.value.platforms = ['ios', 'android']
+  form.value.colorPrimary = '#E83A30'; form.value.colorSecondary = '#F7B500'; form.value.colorBg = '#FFF6EC'; form.value.colorText = '#1D2129'
+  form.value.effectiveTime = ''; form.value.grayRatio = 5
+  form.value.carModels = []; form.value.terminals = []; form.value.remark = ''
+  form.value.typeParams = {}
   showNew.value = true
 }
 
 function onNewTypeChange() {
-  form.typeParams = {}
-  TYPE_PARAMS[form.type].forEach((p) => { if (p.default) form.typeParams[p.key] = p.default })
+  form.value.typeParams = {}
+  paramsFor(form.value.type).forEach((p) => { if (p.default) form.value.typeParams[p.key] = p.default })
 }
 
 const form = ref({
@@ -111,6 +126,7 @@ function toggleTm(id: string) {
 }
 
 function submitNew() {
+  if (!hasPermission('theme.manage')) return uni.showToast({ title: '没有新建主题权限', icon: 'none' })
   if (!form.value.name.trim()) return uni.showToast({ title: '请填写皮肤名称', icon: 'none' })
   if (!form.value.code.trim()) return uni.showToast({ title: '请填写皮肤编码', icon: 'none' })
   const name = form.value.name.trim()
@@ -141,7 +157,7 @@ function submitNew() {
           <text class="page-sub">全部皮肤列表 · 运营日常入口 · 共 {{ list.length }} 项</text>
         </view>
         <view class="head-btns">
-          <wd-button plain type="primary" size="small" @click="openNew">+ 新建皮肤</wd-button>
+          <wd-button v-if="hasPermission('theme.manage')" plain type="primary" size="small" @click="openNew">+ 新建皮肤</wd-button>
           <wd-button plain size="small" @click="resetFilter">重置筛选</wd-button>
         </view>
       </view>
@@ -157,18 +173,18 @@ function submitNew() {
               class="type-chip"
               :class="{ active: selectedType === t }"
               @click="switchType(t)"
-            >{{ t }}</view>
+            >{{ typeLabel(t) }}</view>
           </view>
         </view>
         <view class="type-card-body">
-          <view v-for="p in TYPE_PARAMS[selectedType]" :key="p.key" class="tp-row">
+          <view v-for="p in paramsFor(selectedType)" :key="p.key" class="tp-row">
             <text class="tp-label">{{ p.label }}</text>
             <input
               v-if="p.type !== 'select'"
               v-model="typeParams[p.key]"
               class="tp-input"
               :placeholder="p.hint"
-              placeholder-style="color:#c9cdd4"
+              placeholder-style="color:rgba(0,0,0,.45)"
             />
             <view v-else class="tp-select-list">
               <view
@@ -188,8 +204,8 @@ function submitNew() {
       <view class="filter-card">
         <view class="filter-row">
           <view class="search-box">
-            <wd-icon name="search" size="28rpx" color="#a9aeb8" />
-            <input v-model="kw" class="search-input" placeholder="搜索名称 / 编码" placeholder-style="color:#a9aeb8" />
+            <wd-icon name="search" size="28rpx" color="rgba(0,0,0,.45)" />
+            <input v-model="kw" class="search-input" placeholder="搜索名称 / 编码" placeholder-style="color:rgba(0,0,0,.45)" />
           </view>
           <view class="filter-pills">
             <view class="pill" :class="{ active: !filterType }" @click="filterType = ''">全部类型</view>
@@ -197,7 +213,7 @@ function submitNew() {
               v-for="t in typeList" :key="t"
               class="pill" :class="{ active: filterType === t }"
               @click="filterType = filterType === t ? '' : t"
-            >{{ t }}</view>
+            >{{ typeLabel(t) }}</view>
           </view>
         </view>
         <view class="filter-row">
@@ -210,14 +226,15 @@ function submitNew() {
           >{{ statusTag(s).text }}</view>
 
           <view class="filter-label filter-label--right">生效日期</view>
-          <input v-model="filterDateFrom" class="date-input" placeholder="起始" placeholder-style="color:#c9cdd4" />
+          <input v-model="filterDateFrom" class="date-input" placeholder="起始" placeholder-style="color:rgba(0,0,0,.45)" />
           <text class="date-sep">—</text>
-          <input v-model="filterDateTo" class="date-input" placeholder="结束" placeholder-style="color:#c9cdd4" />
+          <input v-model="filterDateTo" class="date-input" placeholder="结束" placeholder-style="color:rgba(0,0,0,.45)" />
         </view>
       </view>
 
       <!-- 表格 -->
-      <view class="table">
+      <view class="table-scroll">
+        <view class="table">
         <view class="table-head">
           <text class="col col-cover">封面</text>
           <text class="col col-name">名称 / 编码</text>
@@ -234,14 +251,14 @@ function submitNew() {
           <view v-for="t in list" :key="t.id" class="table-row" @click="openDetail(t)">
             <view class="col col-cover">
               <view class="cover" :style="{ background: t.previewCover }">
-                <text class="cover-type">{{ t.type }}</text>
+                <text class="cover-type">{{ typeLabel(t.type) }}</text>
               </view>
             </view>
             <view class="col col-name">
               <text class="row-name">{{ t.name }}</text>
               <text class="row-code">{{ t.code }}</text>
             </view>
-            <text class="col col-type">{{ t.type }}</text>
+            <text class="col col-type">{{ typeLabel(t.type) }}</text>
             <text class="col col-platform">{{ platformText(t.platforms) }}</text>
             <view class="col col-status">
               <view class="status-tag" :style="{ color: statusTag(t.status).color, borderColor: statusTag(t.status).color }">
@@ -251,7 +268,7 @@ function submitNew() {
             <text class="col col-effect">{{ t.effectiveTime }}</text>
             <view class="col col-gray">
               <view class="gray-bar">
-                <view class="gray-fill" :style="{ width: t.grayRatio + '%', background: t.grayRatio === 100 ? '#00B42A' : '#165DFF' }" />
+                <view class="gray-fill" :style="{ width: t.grayRatio + '%', background: t.grayRatio === 100 ? '#52c41a' : '#1677ff' }" />
               </view>
               <text class="gray-text">{{ t.grayRatio }}%</text>
             </view>
@@ -267,8 +284,9 @@ function submitNew() {
           </view>
         </block>
         <view v-else class="empty-row">
-          <wd-icon name="search" size="64rpx" color="#c9cdd4" />
+          <wd-icon name="search" size="64rpx" color="rgba(0,0,0,.45)" />
           <text>没有匹配的皮肤</text>
+        </view>
         </view>
       </view>
     </view>
@@ -282,7 +300,7 @@ function submitNew() {
             <text class="drawer-sub">{{ detailItem.code }}</text>
           </view>
           <view class="drawer-close" @click="showDetail = false">
-            <wd-icon name="close" size="36rpx" color="#4e5969" />
+            <wd-icon name="close" size="36rpx" color="rgba(0,0,0,.65)" />
           </view>
         </view>
         <view class="drawer-body">
@@ -291,7 +309,7 @@ function submitNew() {
               {{ statusTag(detailItem.status).text }}
             </view>
           </view>
-          <view class="kv"><text class="k">类型</text><text class="v">{{ detailItem.type }}</text></view>
+          <view class="kv"><text class="k">类型</text><text class="v">{{ typeLabel(detailItem.type) }}</text></view>
           <view class="kv"><text class="k">适用端</text><text class="v">{{ platformText(detailItem.platforms) }}</text></view>
           <view class="kv"><text class="k">生效时间</text><text class="v">{{ detailItem.effectiveTime }}</text></view>
           <view class="kv"><text class="k">灰度比例</text><text class="v">{{ detailItem.grayRatio }}%</text></view>
@@ -311,12 +329,12 @@ function submitNew() {
           <view class="section-title">发布范围</view>
           <view class="kv"><text class="k">适用车型</text>
             <text class="v">{{ detailItem.carModels.length
-              ? detailItem.carModels.map(id => mockCarModels.find(c => c.id === id)?.name).filter(Boolean).join('、')
+              ? detailItem.carModels.map(id => getDictLabel('car_model', id)).join('、')
               : '全部车型' }}</text>
           </view>
           <view class="kv"><text class="k">适用终端</text>
             <text class="v">{{ detailItem.terminals.length
-              ? detailItem.terminals.map(id => mockTerminals.find(t => t.id === id)?.name).filter(Boolean).join('、')
+              ? detailItem.terminals.map(id => getDictLabel('terminal', id)).join('、')
               : '全部终端' }}</text>
           </view>
         </view>
@@ -333,18 +351,18 @@ function submitNew() {
         <view class="drawer-head">
           <text class="drawer-title">新建皮肤</text>
           <view class="drawer-close" @click="showNew = false">
-            <wd-icon name="close" size="36rpx" color="#4e5969" />
+            <wd-icon name="close" size="36rpx" color="rgba(0,0,0,.65)" />
           </view>
         </view>
         <scroll-view scroll-y class="drawer-body">
           <view class="form-grid">
             <view class="form-item">
               <text class="form-label">皮肤名称 *</text>
-              <input v-model="form.name" class="form-input" placeholder="如：2026 春节·福运红" placeholder-style="color:#c9cdd4" />
+              <input v-model="form.name" class="form-input" placeholder="如：2026 春节·福运红" placeholder-style="color:rgba(0,0,0,.45)" />
             </view>
             <view class="form-item">
               <text class="form-label">皮肤编码 *</text>
-              <input v-model="form.code" class="form-input" placeholder="如：spring-fortune-2026" placeholder-style="color:#c9cdd4" />
+              <input v-model="form.code" class="form-input" placeholder="如：spring-fortune-2026" placeholder-style="color:rgba(0,0,0,.45)" />
             </view>
           </view>
 
@@ -355,21 +373,21 @@ function submitNew() {
                 v-for="t in typeList" :key="t"
                 class="form-pill" :class="{ active: form.type === t }"
                 @click="form.type = t; onNewTypeChange()"
-              >{{ t }}</view>
+              >{{ typeLabel(t) }}</view>
             </view>
           </view>
 
           <view class="form-item">
             <text class="form-label">类型专属参数</text>
             <view class="tp-block">
-              <view v-for="p in TYPE_PARAMS[form.type]" :key="p.key" class="tp-row tp-row--new">
+              <view v-for="p in paramsFor(form.type)" :key="p.key" class="tp-row tp-row--new">
                 <text class="tp-label">{{ p.label }}</text>
                 <input
                   v-if="p.type !== 'select'"
                   v-model="form.typeParams[p.key]"
                   class="tp-input"
                   :placeholder="p.hint"
-                  placeholder-style="color:#c9cdd4"
+                  placeholder-style="color:rgba(0,0,0,.45)"
                 />
                 <view v-else class="tp-select-list">
                   <view
@@ -386,10 +404,10 @@ function submitNew() {
             <text class="form-label">适用端</text>
             <view class="form-pills">
               <view
-                v-for="p in ['ios', 'android'] as ThemePlatform[]" :key="p"
-                class="form-pill" :class="{ active: form.platforms.includes(p) }"
-                @click="togglePlatform(p)"
-              >{{ PLATFORM_LABEL[p] }}</view>
+                v-for="p in selectablePlatforms" :key="p.value"
+                class="form-pill" :class="{ active: form.platforms.includes(p.value as ThemePlatform) }"
+                @click="togglePlatform(p.value as ThemePlatform)"
+              >{{ p.label }}</view>
             </view>
           </view>
 
@@ -408,7 +426,7 @@ function submitNew() {
             <text class="form-label">发布范围 - 车型</text>
             <view class="form-pills form-pills--multi">
               <view
-                v-for="m in mockCarModels" :key="m.id"
+                v-for="m in carModels" :key="m.id"
                 class="form-pill form-pill--multi"
                 :class="{ active: form.carModels.includes(m.id) }"
                 @click="toggleCm(m.id)"
@@ -420,7 +438,7 @@ function submitNew() {
             <text class="form-label">发布范围 - 终端</text>
             <view class="form-pills">
               <view
-                v-for="t in mockTerminals" :key="t.id"
+                v-for="t in terminals" :key="t.id"
                 class="form-pill"
                 :class="{ active: form.terminals.includes(t.id) }"
                 @click="toggleTm(t.id)"
@@ -431,7 +449,7 @@ function submitNew() {
           <view class="form-grid">
             <view class="form-item">
               <text class="form-label">生效时间</text>
-              <input v-model="form.effectiveTime" class="form-input" placeholder="YYYY-MM-DD HH:mm" placeholder-style="color:#c9cdd4" />
+              <input v-model="form.effectiveTime" class="form-input" placeholder="YYYY-MM-DD HH:mm" placeholder-style="color:rgba(0,0,0,.45)" />
             </view>
             <view class="form-item">
               <text class="form-label">初始灰度 %</text>
@@ -441,7 +459,7 @@ function submitNew() {
 
           <view class="form-item">
             <text class="form-label">备注</text>
-            <input v-model="form.remark" class="form-input" placeholder="（可选）设计 / 运营备注" placeholder-style="color:#c9cdd4" />
+            <input v-model="form.remark" class="form-input" placeholder="（可选）设计 / 运营备注" placeholder-style="color:rgba(0,0,0,.45)" />
           </view>
         </scroll-view>
         <view class="drawer-foot">
@@ -454,12 +472,13 @@ function submitNew() {
 </template>
 
 <style lang="scss" scoped>
-$primary: #165DFF; $primary-light: #eef4ff;
-$text-main: #1d2129; $text-2: #4e5969;
-$muted: #86909c; $muted-2: #a9aeb8;
-$rule: #e5e6eb; $bg-page: #f7f8fa;
+$primary: #1677ff; $primary-hover: #4096ff; $primary-active: #0958d9; $primary-light: #e6f4ff;
+$text-main: rgba(0, 0, 0, .88); $text-2: rgba(0, 0, 0, .65);
+$muted: rgba(0, 0, 0, .45); $muted-2: rgba(0, 0, 0, .45);
+$rule: #d9d9d9; $split: #f0f0f0; $bg-page: #f5f5f5; $bg-secondary: #fafafa;
+$success: #52c41a;
 
-.page { min-height: 100vh; background: $bg-page; padding: 24rpx 32rpx 40rpx 242rpx; box-sizing: border-box; }
+.page { min-height: 100vh; background: $bg-page; }
 .breadcrumb { font-size: 24rpx; color: $muted; display: flex; gap: 6rpx; .sep { color: $muted-2; } .cur { color: $text-main; } }
 .page-head {
   display: flex; justify-content: space-between; align-items: flex-start; margin: 24rpx 0 20rpx;
@@ -469,89 +488,94 @@ $rule: #e5e6eb; $bg-page: #f7f8fa;
 }
 
 .type-card {
-  background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; padding: 20rpx 24rpx; margin-bottom: 20rpx;
+  background: #fff; border: 2rpx solid $rule; border-radius: 16rpx; padding: 16rpx 20rpx; margin-bottom: 16rpx;
 }
 .type-card-head {
-  display: flex; justify-content: space-between; align-items: center; margin-bottom: 16rpx; padding-bottom: 12rpx; border-bottom: 2rpx solid $rule;
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; padding-bottom: 12rpx; border-bottom: 2rpx solid $split;
 }
 .type-card-title { font-size: 26rpx; font-weight: 600; color: $text-main; }
-.type-switcher { display: flex; gap: 10rpx; }
+.type-switcher { display: flex; gap: 8rpx; }
 .type-chip {
-  padding: 8rpx 18rpx; border-radius: 20rpx; font-size: 22rpx; color: $text-2; background: #f7f8fa;
+  padding: 6rpx 16rpx; border-radius: 12rpx; font-size: 22rpx; color: $text-2; background: $bg-secondary; transition: color .15s, background .15s;
+  &:hover { color: $primary-hover; }
   &.active { background: $primary-light; color: $primary; font-weight: 500; }
 }
-.type-card-body { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12rpx 24rpx; }
+.type-card-body { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12rpx 20rpx; }
 .tp-row { display: flex; flex-direction: column; gap: 6rpx; }
-.tp-row--new { padding-bottom: 10rpx; border-bottom: 2rpx solid #f2f3f5; }
+.tp-row--new { padding-bottom: 10rpx; border-bottom: 2rpx solid $split; }
 .tp-label { font-size: 22rpx; color: $text-2; font-weight: 500; }
 .tp-input {
-  height: 56rpx; border: 2rpx solid $rule; border-radius: 8rpx; padding: 0 12rpx;
+  height: 56rpx; border: 2rpx solid $rule; border-radius: 12rpx; padding: 0 12rpx;
   font-size: 24rpx; color: $text-main; background: #fff;
 }
 .tp-select-list { display: flex; gap: 8rpx; flex-wrap: wrap; }
 .tp-chip {
-  padding: 6rpx 14rpx; border-radius: 6rpx; font-size: 22rpx; color: $text-2; background: #f7f8fa;
-  border: 2rpx solid transparent;
+  padding: 6rpx 14rpx; border-radius: 12rpx; font-size: 22rpx; color: $text-2; background: $bg-secondary;
+  border: 2rpx solid transparent; transition: color .15s, border-color .15s;
+  &:hover { color: $primary-hover; }
   &.active { background: $primary-light; color: $primary; border-color: $primary; font-weight: 500; }
 }
 .tp-hint { font-size: 20rpx; color: $muted-2; }
 
-.filter-card { background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; padding: 20rpx 24rpx; margin-bottom: 20rpx; }
-.filter-row { display: flex; align-items: center; gap: 16rpx; flex-wrap: wrap; margin-bottom: 12rpx; &:last-child { margin-bottom: 0; } }
-.search-box { display: flex; align-items: center; gap: 12rpx; height: 64rpx; padding: 0 16rpx; border: 2rpx solid $rule; border-radius: 10rpx; width: 420rpx;
-  .search-input { flex: 1; font-size: 26rpx; color: $text-main; height: 100%; } }
-.filter-pills { display: flex; gap: 12rpx; flex-wrap: wrap; }
-.pill { padding: 8rpx 20rpx; border-radius: 30rpx; font-size: 24rpx; color: $text-2; background: #f7f8fa;
+.filter-card { background: #fff; border: 2rpx solid $rule; border-radius: 16rpx; padding: 16rpx 20rpx; margin-bottom: 16rpx; }
+.filter-row { display: flex; align-items: center; gap: 12rpx; flex-wrap: wrap; margin-bottom: 12rpx; &:last-child { margin-bottom: 0; } }
+.search-box { display: flex; align-items: center; gap: 10rpx; height: 60rpx; padding: 0 14rpx; border: 2rpx solid $rule; border-radius: 12rpx; width: 420rpx;
+  .search-input { flex: 1; font-size: 24rpx; color: $text-main; height: 100%; } }
+.filter-pills { display: flex; gap: 8rpx; flex-wrap: wrap; }
+.pill { padding: 6rpx 16rpx; border-radius: 12rpx; font-size: 22rpx; color: $text-2; background: $bg-secondary; transition: color .15s, background .15s;
+  &:hover { color: $primary-hover; }
   &.active { background: $primary-light; color: $primary; font-weight: 500; } }
-.filter-label { font-size: 24rpx; color: $muted; }
-.filter-label--right { margin-left: 20rpx; }
-.chip { padding: 6rpx 14rpx; border-radius: 6rpx; font-size: 22rpx; color: $text-2; background: #f7f8fa;
+.filter-label { font-size: 22rpx; color: $muted; }
+.filter-label--right { margin-left: 16rpx; }
+.chip { padding: 6rpx 14rpx; border-radius: 12rpx; font-size: 22rpx; color: $text-2; background: $bg-secondary; transition: color .15s, background .15s;
+  &:hover { color: $primary-hover; }
   &.active { background: $primary-light; color: $primary; font-weight: 500; } }
-.date-input { width: 180rpx; height: 52rpx; border: 2rpx solid $rule; border-radius: 8rpx; padding: 0 12rpx; font-size: 22rpx; color: $text-main; }
+.date-input { width: 180rpx; height: 52rpx; border: 2rpx solid $rule; border-radius: 12rpx; padding: 0 12rpx; font-size: 22rpx; color: $text-main; }
 .date-sep { color: $muted; font-size: 22rpx; }
 
-.table { background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; font-size: 24rpx; }
-.table-head, .table-row { display: flex; align-items: center; padding: 20rpx 16rpx; border-bottom: 2rpx solid $rule; }
-.table-head { background: #fafbfc; font-size: 22rpx; font-weight: 500; color: $text-2; }
-.table-row { &:active { background: #f7faff; } }
-.col { flex-shrink: 0; padding: 0 8rpx; box-sizing: border-box; }
-.col-cover { width: 90rpx; }
-.col-name { flex: 2; min-width: 0; }
-.col-type { width: 80rpx; }
-.col-platform { width: 110rpx; }
-.col-status { width: 110rpx; }
-.col-effect { width: 200rpx; }
-.col-gray { width: 180rpx; }
-.col-user { width: 120rpx; }
-.col-op { flex: 1.5; min-width: 0; }
-.cover { width: 64rpx; height: 64rpx; border-radius: 10rpx; display: flex; align-items: flex-end; padding: 4rpx; }
-.cover-type { font-size: 18rpx; color: #fff; background: rgba(0,0,0,0.3); padding: 2rpx 8rpx; border-radius: 4rpx; }
-.row-name { display: block; color: $text-main; font-weight: 500; font-size: 26rpx; }
-.row-code { display: block; color: $muted-2; font-size: 20rpx; margin-top: 2rpx; }
-.status-tag { display: inline-block; padding: 2rpx 14rpx; border-radius: 20rpx; font-size: 20rpx; border: 2rpx solid currentColor; }
-.gray-bar { width: 100rpx; height: 10rpx; border-radius: 5rpx; background: #f2f3f5; display: inline-block; vertical-align: middle; }
-.gray-fill { height: 100%; border-radius: 5rpx; }
-.gray-text { margin-left: 8rpx; font-size: 22rpx; color: $text-2; }
-.row-updated { display: block; color: $muted-2; font-size: 20rpx; }
-.op-links { margin-top: 4rpx; display: flex; gap: 20rpx; }
-.link { color: $primary; font-size: 24rpx; }
+.table-scroll { width: 100%; max-width: 100%; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+.table { min-width: 1080px; overflow: hidden; background: #fff; border: 1px solid $split; border-radius: 8px; font-size: 14px; }
+.table-head, .table-row { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid $split; }
+.table-head { background: $bg-secondary; font-size: 14px; font-weight: 500; color: $text-2; }
+.table-row { transition: background .15s; white-space: normal; &:hover, &:active { background: $bg-secondary; } }
+.col { flex-shrink: 0; padding: 0 8px; box-sizing: border-box; }
+.col-cover { width: 64px; }
+.col-name { flex: 1 0 180px; min-width: 180px; }
+.col-type { width: 72px; }
+.col-platform { width: 88px; }
+.col-status { width: 88px; }
+.col-effect { width: 152px; }
+.col-gray { width: 136px; }
+.col-user { width: 88px; }
+.col-op { flex: 1 0 200px; min-width: 200px; }
+.cover { width: 40px; height: 40px; border-radius: 6px; display: flex; align-items: flex-end; padding: 2px; }
+.cover-type { font-size: 10px; color: #fff; background: rgba(0,0,0,0.3); padding: 0 4px; border-radius: 2px; }
+.row-name { display: block; color: $text-main; font-weight: 500; font-size: 14px; line-height: 22px; }
+.row-code { display: block; color: $muted-2; font-size: 12px; line-height: 20px; margin-top: 2px; }
+.status-tag { display: inline-block; padding: 0 8px; border-radius: 4px; font-size: 12px; line-height: 20px; border: 1px solid currentColor; }
+.gray-bar { width: 64px; height: 4px; border-radius: 2px; background: #f0f0f0; display: inline-block; vertical-align: middle; }
+.gray-fill { height: 100%; border-radius: 2px; }
+.gray-text { margin-left: 8px; font-size: 12px; color: $text-2; }
+.row-updated { display: block; color: $muted-2; font-size: 12px; line-height: 20px; }
+.op-links { margin-top: 4px; display: flex; gap: 12px; }
+.link { color: $primary; font-size: 14px; &:hover { color: $primary-hover; } &:active { color: $primary-active; } }
 .empty-row { padding: 60rpx 0; text-align: center; color: $muted; display: flex; flex-direction: column; gap: 16rpx; align-items: center; }
 
 /* Drawer 通用 */
 .drawer { height: 100%; display: flex; flex-direction: column; background: #fff; }
-.drawer-head { padding: 28rpx 32rpx; display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2rpx solid $rule; }
+.drawer-head { padding: 24rpx 28rpx; display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2rpx solid $split; }
 .drawer-title { font-size: 30rpx; font-weight: 600; color: $text-main; }
 .drawer-sub { font-size: 22rpx; color: $muted; margin-top: 4rpx; display: block; }
-.drawer-close { width: 56rpx; height: 56rpx; display: flex; align-items: center; justify-content: center; border-radius: 10rpx; &:active { background: #f2f3f5; } }
+.drawer-close { width: 56rpx; height: 56rpx; display: flex; align-items: center; justify-content: center; border-radius: 10rpx; &:active { background: #f0f0f0; } }
 .drawer-body { flex: 1; overflow-y: auto; padding: 20rpx 32rpx; }
-.drawer-foot { padding: 16rpx 32rpx 28rpx; border-top: 2rpx solid $rule; display: flex; gap: 12rpx; justify-content: flex-end; }
-.kv { display: flex; align-items: center; padding: 12rpx 0; border-bottom: 2rpx solid #f2f3f5; font-size: 24rpx; }
+.drawer-foot { padding: 16rpx 28rpx 24rpx; border-top: 2rpx solid $split; display: flex; gap: 12rpx; justify-content: flex-end; }
+.kv { display: flex; align-items: center; padding: 12rpx 0; border-bottom: 2rpx solid $split; font-size: 24rpx; }
 .k { width: 140rpx; color: $muted; flex-shrink: 0; }
 .v { color: $text-main; flex: 1; }
 .section-title { margin-top: 20rpx; font-size: 24rpx; font-weight: 600; color: $text-main; }
 .swatches { display: flex; flex-direction: column; gap: 8rpx; margin-top: 10rpx; }
 .swatch { display: flex; align-items: center; gap: 12rpx; }
-.swatch-block { width: 40rpx; height: 40rpx; border-radius: 6rpx; border: 2rpx solid #f2f3f5; }
+.swatch-block { width: 40rpx; height: 40rpx; border-radius: 6rpx; border: 2rpx solid #f0f0f0; }
 .swatch-key { font-size: 22rpx; color: $text-main; }
 .swatch-val { font-size: 20rpx; color: $muted; margin-left: 6rpx; }
 
@@ -560,22 +584,23 @@ $rule: #e5e6eb; $bg-page: #f7f8fa;
 .form-item { margin-bottom: 20rpx; }
 .form-label { font-size: 22rpx; color: $text-2; font-weight: 500; margin-bottom: 8rpx; display: block; }
 .form-input {
-  width: 100%; height: 60rpx; border: 2rpx solid $rule; border-radius: 8rpx;
+  width: 100%; height: 60rpx; border: 2rpx solid $rule; border-radius: 12rpx;
   padding: 0 12rpx; font-size: 24rpx; color: $text-main; background: #fff; box-sizing: border-box;
   &--sm { width: 160rpx; }
 }
 .form-pills { display: flex; gap: 8rpx; flex-wrap: wrap; }
 .form-pill {
-  padding: 10rpx 20rpx; border-radius: 20rpx; font-size: 22rpx; color: $text-2; background: #f7f8fa;
-  border: 2rpx solid transparent;
+  padding: 8rpx 16rpx; border-radius: 12rpx; font-size: 22rpx; color: $text-2; background: $bg-secondary;
+  border: 2rpx solid transparent; transition: color .15s, border-color .15s;
+  &:hover { color: $primary-hover; }
   &.active { background: $primary-light; color: $primary; border-color: $primary; font-weight: 500; }
 }
 .form-pill--multi {
-  display: flex; flex-direction: column; padding: 10rpx 16rpx; min-width: 180rpx; border-radius: 10rpx;
+  display: flex; flex-direction: column; padding: 8rpx 14rpx; min-width: 180rpx; border-radius: 12rpx;
   .pill-sub { font-size: 18rpx; color: $muted; margin-top: 4rpx; }
 }
-.tp-block { background: #fafbfc; border-radius: 10rpx; padding: 8rpx 16rpx; }
+.tp-block { background: $bg-secondary; border: 2rpx solid $split; border-radius: 12rpx; padding: 8rpx 14rpx; }
 .color-row { display: flex; align-items: center; gap: 10rpx; }
-.color-swatch { width: 40rpx; height: 40rpx; border-radius: 6rpx; border: 2rpx solid #f2f3f5; flex-shrink: 0; }
+.color-swatch { width: 40rpx; height: 40rpx; border-radius: 6rpx; border: 2rpx solid #f0f0f0; flex-shrink: 0; }
 .color-label { font-size: 22rpx; color: $muted; margin-left: 8rpx; }
 </style>

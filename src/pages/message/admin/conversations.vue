@@ -62,19 +62,19 @@ function viewMessages(id: string) {
 
       <view class="filter-card">
         <view class="search-box">
-          <wd-icon name="search" size="28rpx" color="#a9aeb8" />
+          <wd-icon name="search" size="28rpx" color="rgba(0, 0, 0, 0.45)" />
           <input
             v-model="keyword"
             class="search-input"
             placeholder="搜索会话 ID / 双方用户 ID / 昵称"
-            placeholder-style="color:#a9aeb8"
+            placeholder-style="color:rgba(0,0,0,.45)"
           />
         </view>
         <view class="date-filter">
           <text class="filter-label">最后消息时间</text>
-          <input v-model="startDate" class="date-input" placeholder="YYYY-MM-DD" placeholder-style="color:#c9cdd4" />
+          <input v-model="startDate" class="date-input" placeholder="YYYY-MM-DD" placeholder-style="color:rgba(0,0,0,.45)" />
           <text class="date-sep">至</text>
-          <input v-model="endDate" class="date-input" placeholder="YYYY-MM-DD" placeholder-style="color:#c9cdd4" />
+          <input v-model="endDate" class="date-input" placeholder="YYYY-MM-DD" placeholder-style="color:rgba(0,0,0,.45)" />
         </view>
       </view>
 
@@ -92,7 +92,7 @@ function viewMessages(id: string) {
           <view v-for="item in list" :key="item.id" class="table-row">
             <view class="col col-id">
               <text class="conversation-id">{{ item.id }}</text>
-              <text v-if="item.muted" class="muted-text">已免打扰</text>
+              <text v-if="messageState.globalMuted || item.muted" class="muted-text">{{ messageState.globalMuted ? '全局免打扰' : '已免打扰' }}</text>
             </view>
             <view class="col col-users">
               <view v-for="id in item.userIds" :key="id" class="user-line">
@@ -119,7 +119,7 @@ function viewMessages(id: string) {
           </view>
         </block>
         <view v-else class="empty-row">
-          <wd-icon name="search" size="64rpx" color="#c9cdd4" />
+          <wd-icon name="search" size="64rpx" color="#d9d9d9" />
           <text class="empty-title">没有匹配的会话</text>
           <text class="empty-desc">请调整用户关键词或起止时间后重试</text>
           <wd-button plain type="primary" size="small" @click="resetFilter">清空筛选条件</wd-button>
@@ -130,26 +130,25 @@ function viewMessages(id: string) {
 </template>
 
 <style lang="scss" scoped>
-$primary: #165DFF; $primary-light: #eef4ff;
-$text-main: #1d2129; $text-2: #4e5969; $muted: #86909c; $muted-2: #a9aeb8;
-$rule: #e5e6eb; $bg-page: #f7f8fa;
+$primary: #1677ff; $primary-hover: #4096ff; $primary-active: #0958d9; $primary-light: #e6f4ff;
+$text-main: rgba(0, 0, 0, 0.88); $text-2: rgba(0, 0, 0, 0.65); $muted: rgba(0, 0, 0, 0.45); $muted-2: rgba(0, 0, 0, 0.45);
+$rule: #d9d9d9; $split: #f0f0f0; $bg-page: #f5f5f5; $bg-secondary: #fafafa;
+$success: #52c41a; $warning: #faad14; $error: #ff4d4f;
 
-.page { min-height: 100vh; background: $bg-page; padding: 24rpx 32rpx 40rpx 242rpx; box-sizing: border-box; }
+.page { min-height: 100vh; background: $bg-page; box-sizing: border-box; }
 .breadcrumb { display: flex; gap: 6rpx; font-size: 24rpx; color: $muted; .sep { color: $muted-2; } .cur { color: $text-main; } }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; margin: 24rpx 0 20rpx; }
-.page-title { display: block; color: $text-main; font-size: 44rpx; font-weight: 700; }
-.page-sub { display: block; margin-top: 10rpx; color: $muted; font-size: 24rpx; }
-.filter-card { display: flex; align-items: center; gap: 24rpx; flex-wrap: wrap; margin-bottom: 20rpx; padding: 20rpx 24rpx; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; }
-.search-box { display: flex; align-items: center; gap: 12rpx; width: 460rpx; height: 64rpx; padding: 0 16rpx; border: 2rpx solid $rule; border-radius: 10rpx; }
+.filter-card { display: flex; align-items: center; gap: 24rpx; flex-wrap: wrap; margin-bottom: 20rpx; padding: 20rpx 24rpx; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04); }
+.search-box { display: flex; align-items: center; gap: 12rpx; width: 460rpx; height: 64rpx; padding: 0 16rpx; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; transition: border-color 0.2s, box-shadow 0.2s; &:focus-within { border-color: $primary; box-shadow: 0 0 0 4rpx rgba(22, 119, 255, 0.1); } }
 .search-input { flex: 1; height: 100%; color: $text-main; font-size: 24rpx; }
 .date-filter { display: flex; align-items: center; gap: 12rpx; }
 .filter-label { color: $text-2; font-size: 24rpx; }
-.date-input { width: 190rpx; height: 56rpx; padding: 0 12rpx; color: $text-main; font-size: 22rpx; border: 2rpx solid $rule; border-radius: 8rpx; box-sizing: border-box; }
+.date-input { width: 190rpx; height: 56rpx; padding: 0 12rpx; color: $text-main; font-size: 22rpx; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; box-sizing: border-box; transition: border-color 0.2s, box-shadow 0.2s; &:focus { border-color: $primary; box-shadow: 0 0 0 4rpx rgba(22, 119, 255, 0.1); } }
 .date-sep { color: $muted; font-size: 22rpx; }
-.table-card { overflow: hidden; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; }
-.table-head, .table-row { display: flex; align-items: center; padding: 20rpx 16rpx; border-bottom: 2rpx solid $rule; }
-.table-head { background: #fafbfc; color: $text-2; font-size: 22rpx; font-weight: 500; }
-.table-row { min-height: 116rpx; color: $text-2; font-size: 22rpx; &:last-child { border-bottom: 0; } &:hover { background: #f7faff; } }
+.table-card { overflow: hidden; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04); }
+.table-head, .table-row { display: flex; align-items: center; padding: 20rpx 16rpx; border-bottom: 2rpx solid $split; }
+.table-head { background: $bg-secondary; color: $text-2; font-size: 22rpx; font-weight: 500; }
+.table-row { min-height: 116rpx; color: $text-2; font-size: 22rpx; transition: background 0.2s; &:last-child { border-bottom: 0; } &:hover { background: $bg-secondary; } }
 .col { flex-shrink: 0; padding: 0 10rpx; box-sizing: border-box; }
 .col-id { width: 118rpx; }
 .col-users { flex: 1.45; min-width: 270rpx; }
@@ -164,11 +163,11 @@ $rule: #e5e6eb; $bg-page: #f7f8fa;
 .mini-avatar { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 36rpx; height: 36rpx; color: #fff; font-size: 18rpx; border-radius: 50%; }
 .user-name { max-width: 130rpx; overflow: hidden; color: $text-main; font-size: 23rpx; text-overflow: ellipsis; white-space: nowrap; }
 .user-id { color: $muted; font-size: 19rpx; }
-.relation-tag { display: inline-block; padding: 4rpx 12rpx; color: #f77234; font-size: 20rpx; background: #fff7e8; border-radius: 20rpx; &.friend { color: #00b42a; background: #e8ffea; } }
+.relation-tag { display: inline-block; padding: 4rpx 12rpx; color: $warning; font-size: 20rpx; background: #fffbe6; border: 2rpx solid #ffe58f; border-radius: 12rpx; &.friend { color: $success; background: #f6ffed; border-color: #b7eb8f; } }
 .last-message { display: -webkit-box; overflow: hidden; color: $text-main; line-height: 1.55; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .time-text { color: $muted; font-size: 20rpx; line-height: 1.5; }
-.unread-count { color: $muted; font-size: 24rpx; &.active { display: inline-flex; align-items: center; justify-content: center; min-width: 36rpx; height: 36rpx; padding: 0 8rpx; color: #fff; background: #f53f3f; border-radius: 20rpx; box-sizing: border-box; } }
-.link { color: $primary; font-size: 23rpx; cursor: pointer; }
+.unread-count { color: $muted; font-size: 24rpx; &.active { display: inline-flex; align-items: center; justify-content: center; min-width: 36rpx; height: 36rpx; padding: 0 8rpx; color: #fff; background: $error; border-radius: 20rpx; box-sizing: border-box; } }
+.link { color: $primary; font-size: 23rpx; cursor: pointer; &:hover { color: $primary-hover; } &:active { color: $primary-active; } }
 .empty-row { display: flex; flex-direction: column; align-items: center; gap: 14rpx; padding: 70rpx 24rpx; color: $muted; }
 .empty-title { color: $text-2; font-size: 26rpx; }
 .empty-desc { margin-bottom: 8rpx; color: $muted; font-size: 22rpx; }

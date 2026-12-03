@@ -91,8 +91,7 @@ function backToList() {
             </view>
             <text class="signature">{{ user.signature || '暂无签名' }}</text>
             <view class="account-meta">
-              <text>{{ user.teen ? '青少年账号' : '普通账号' }}</text>
-              <text>{{ user.allowStranger ? '接收陌生人私信' : '不接收陌生人私信' }}</text>
+              <text>陌生人私信：{{ user.allowStranger ? '允许' : '关闭' }}</text>
             </view>
           </view>
         </view>
@@ -143,7 +142,7 @@ function backToList() {
                 </view>
               </view>
               <view v-else class="empty-block">
-                <wd-icon name="chat" size="56rpx" color="#c9cdd4" />
+                <wd-icon name="chat" size="56rpx" color="#d9d9d9" />
                 <text>当前保存周期内暂无聊天记录</text>
               </view>
             </scroll-view>
@@ -190,7 +189,7 @@ function backToList() {
                 </view>
               </view>
               <view v-else class="empty-block">
-                <wd-icon name="file" size="56rpx" color="#c9cdd4" />
+                <wd-icon name="file" size="56rpx" color="#d9d9d9" />
                 <text>该会话暂无关联举报</text>
               </view>
             </scroll-view>
@@ -198,7 +197,7 @@ function backToList() {
         </view>
       </block>
       <view v-else class="empty-card">
-        <wd-icon name="search" size="64rpx" color="#c9cdd4" />
+        <wd-icon name="search" size="64rpx" color="#d9d9d9" />
         <text>未找到可查看的会话</text>
         <wd-button plain type="primary" size="small" @click="backToList">返回会话查询</wd-button>
       </view>
@@ -208,66 +207,64 @@ function backToList() {
 </template>
 
 <style lang="scss" scoped>
-$primary: #165DFF; $primary-light: #eef4ff;
-$text-main: #1d2129; $text-2: #4e5969; $muted: #86909c; $muted-2: #a9aeb8;
-$rule: #e5e6eb; $bg-page: #f7f8fa;
+$primary: #1677ff; $primary-hover: #4096ff; $primary-light: #e6f4ff;
+$text-main: rgba(0, 0, 0, 0.88); $text-2: rgba(0, 0, 0, 0.65); $muted: rgba(0, 0, 0, 0.45); $muted-2: rgba(0, 0, 0, 0.45);
+$rule: #d9d9d9; $split: #f0f0f0; $bg-page: #f5f5f5; $bg-secondary: #fafafa;
+$success: #52c41a; $warning: #faad14; $error: #ff4d4f;
 
-.page { min-height: 100vh; padding: 24rpx 32rpx 40rpx 242rpx; background: $bg-page; box-sizing: border-box; }
+.page { min-height: 100vh; background: $bg-page; box-sizing: border-box; }
 .breadcrumb { display: flex; gap: 6rpx; color: $muted; font-size: 24rpx; .sep { color: $muted-2; } .cur { color: $text-main; } }
 .page-head { display: flex; align-items: flex-start; justify-content: space-between; margin: 24rpx 0 20rpx; }
-.page-title { display: block; color: $text-main; font-size: 44rpx; font-weight: 700; }
-.page-sub { display: block; margin-top: 10rpx; color: $muted; font-size: 24rpx; }
 .profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16rpx; margin-bottom: 16rpx; }
-.profile-card, .punish-card, .panel, .empty-card { background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; }
+.profile-card, .punish-card, .panel, .empty-card { background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04); }
 .profile-card { padding: 22rpx 24rpx; }
 .profile-top { display: flex; align-items: center; gap: 14rpx; }
 .avatar { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 72rpx; height: 72rpx; color: #fff; font-size: 30rpx; border-radius: 50%; }
 .profile-main { flex: 1; min-width: 0; }
 .name-row { display: flex; align-items: center; gap: 8rpx; }
 .nickname { color: $text-main; font-size: 28rpx; font-weight: 600; }
-.peer-tag { padding: 2rpx 8rpx; color: $primary; font-size: 18rpx; background: $primary-light; border-radius: 4rpx; }
+.peer-tag { padding: 2rpx 8rpx; color: $primary; font-size: 18rpx; background: $primary-light; border: 2rpx solid #91caff; border-radius: 8rpx; }
 .user-id { display: block; margin-top: 4rpx; color: $muted; font-size: 20rpx; }
-.status-tag { flex-shrink: 0; padding: 4rpx 14rpx; color: #00b42a; font-size: 20rpx; background: #e8ffea; border-radius: 20rpx; }
-.status--warned { color: #f77234; background: #fff7e8; }
-.status--limited { color: #f7b500; background: #fffbe8; }
-.status--banned { color: #f53f3f; background: #ffece8; }
+.status-tag { flex-shrink: 0; padding: 4rpx 14rpx; color: $success; font-size: 20rpx; background: #f6ffed; border: 2rpx solid #b7eb8f; border-radius: 12rpx; }
+.status--warned, .status--limited { color: $warning; background: #fffbe6; border-color: #ffe58f; }
+.status--banned { color: $error; background: #fff2f0; border-color: #ffccc7; }
 .signature { display: block; overflow: hidden; margin-top: 16rpx; color: $text-2; font-size: 22rpx; text-overflow: ellipsis; white-space: nowrap; }
 .account-meta { display: flex; gap: 16rpx; flex-wrap: wrap; margin-top: 10rpx; color: $muted; font-size: 19rpx; }
 .punish-card { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-bottom: 16rpx; padding: 18rpx 24rpx; }
 .punish-heading { flex: 1; margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
-.effect-tip { color: #f77234; font-size: 20rpx; }
+.effect-tip { color: $warning; font-size: 20rpx; }
 .punish-actions { display: flex; flex-shrink: 0; gap: 10rpx; }
 .content-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(360rpx, 0.8fr); gap: 16rpx; align-items: start; }
 .panel { min-width: 0; padding: 20rpx 24rpx; }
-.section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12rpx; margin-bottom: 16rpx; padding-bottom: 14rpx; border-bottom: 2rpx solid $rule; }
+.section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12rpx; margin-bottom: 16rpx; padding-bottom: 14rpx; border-bottom: 2rpx solid $split; }
 .section-title { display: block; color: $text-main; font-size: 28rpx; font-weight: 600; }
 .section-desc { display: block; margin-top: 6rpx; color: $muted; font-size: 20rpx; }
 .retention-tip { flex-shrink: 0; color: $muted; font-size: 20rpx; }
-.chat-list { height: 760rpx; background: #f7f8fa; border-radius: 10rpx; }
+.chat-list { height: 760rpx; background: $bg-page; border: 2rpx solid $split; border-radius: 12rpx; box-sizing: border-box; }
 .chat-inner { padding: 22rpx; }
 .message-item { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 22rpx; &.right { align-items: flex-end; } }
 .message-sender { display: flex; gap: 12rpx; margin-bottom: 8rpx; color: $muted; font-size: 18rpx; }
-.message-bubble { max-width: 82%; padding: 14rpx 16rpx 10rpx; background: #fff; border: 2rpx solid $rule; border-radius: 4rpx 14rpx 14rpx 14rpx; }
-.message-item.right .message-bubble { background: $primary-light; border-color: #bed7ff; border-radius: 14rpx 4rpx 14rpx 14rpx; }
-.message-bubble.failed { border-color: #f53f3f; }
-.message-bubble.recalled { background: #f2f3f5; border-color: $rule; }
+.message-bubble { max-width: 82%; padding: 14rpx 16rpx 10rpx; background: #fff; border: 2rpx solid $split; border-radius: 4rpx 12rpx 12rpx 12rpx; box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.03); }
+.message-item.right .message-bubble { background: $primary-light; border-color: #91caff; border-radius: 12rpx 4rpx 12rpx 12rpx; }
+.message-bubble.failed { border-color: $error; }
+.message-bubble.recalled { background: $bg-secondary; border-color: $rule; }
 .message-text { color: $text-main; font-size: 24rpx; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
 .message-bubble.recalled .message-text { color: $muted; text-decoration: line-through; }
 .message-flags { display: flex; gap: 10rpx; flex-wrap: wrap; margin-top: 8rpx; color: $muted; font-size: 18rpx; }
-.recalled-label { color: #f77234; }
+.recalled-label { color: $warning; }
 .evidence-list { height: 760rpx; }
-.evidence-item { padding: 16rpx 0; border-bottom: 2rpx solid #f2f3f5; &:last-child { border-bottom: 0; } }
+.evidence-item { padding: 16rpx 0; border-bottom: 2rpx solid $split; &:last-child { border-bottom: 0; } }
 .evidence-head { display: flex; align-items: center; gap: 8rpx; }
 .report-id { color: $text-main; font-size: 24rpx; font-weight: 600; }
-.report-type { padding: 2rpx 10rpx; color: #f77234; font-size: 18rpx; background: #fff7e8; border-radius: 4rpx; }
-.report-status { margin-left: auto; color: #f53f3f; font-size: 20rpx; &.handled { color: #00b42a; } }
+.report-type { padding: 2rpx 10rpx; color: $warning; font-size: 18rpx; background: #fffbe6; border: 2rpx solid #ffe58f; border-radius: 8rpx; }
+.report-status { margin-left: auto; color: $error; font-size: 20rpx; &.handled { color: $success; } }
 .evidence-users { display: flex; gap: 12rpx; flex-wrap: wrap; margin-top: 12rpx; color: $text-2; font-size: 20rpx; }
-.quoted-message { margin-top: 12rpx; padding: 12rpx; background: #f7f8fa; border-left: 4rpx solid $primary; border-radius: 4rpx; }
+.quoted-message { margin-top: 12rpx; padding: 12rpx; background: $bg-secondary; border-left: 4rpx solid $primary; border-radius: 8rpx; }
 .quote-label { display: block; color: $muted; font-size: 18rpx; }
 .quote-text { display: block; margin-top: 6rpx; color: $text-2; font-size: 21rpx; line-height: 1.5; }
 .report-note { display: block; margin-top: 12rpx; color: $text-main; font-size: 22rpx; line-height: 1.55; }
 .screenshots { display: flex; gap: 10rpx; flex-wrap: wrap; margin-top: 12rpx; }
-.screenshot { width: 140rpx; height: 140rpx; background: #f2f3f5; border-radius: 8rpx; }
+.screenshot { width: 140rpx; height: 140rpx; background: $split; border-radius: 12rpx; }
 .no-screenshot { display: block; margin-top: 10rpx; color: $muted-2; font-size: 19rpx; }
 .report-time { display: block; margin-top: 10rpx; color: $muted; font-size: 18rpx; }
 .empty-block, .empty-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14rpx; color: $muted; font-size: 22rpx; }

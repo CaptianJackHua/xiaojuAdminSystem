@@ -1,12 +1,13 @@
 <!--
   电动车车型 APP 功能配置
   技术栈：uni-app + Vue3 <script setup> + TypeScript + Wot UI V2
-  设计：B 端后台 H5 原型，#165DFF 蓝色主色调，扁平风
+  设计：B 端后台 H5 原型，#1677ff 蓝色主色调，扁平风
   左侧菜单：8 个一级分类（车辆控制/车辆状态/灯光设置/仪表设置/音效设置/驾驶调校/骑行模式/硬件管理）
   表格：双开关列（车主展示 / 非车主展示），级联规则：车主关闭时非车主同步关闭
 -->
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { hasPermission } from '@/system/auth'
 
 // ==================== 类型 ====================
 interface Option {
@@ -303,6 +304,10 @@ function confirmDrawer() {
 }
 
 function saveAll() {
+  if (!hasPermission('app.manage')) {
+    uni.showToast({ title: '没有 App 配置保存权限', icon: 'none' })
+    return
+  }
   savedSnapshot = JSON.parse(JSON.stringify(categories.value))
   dirty.value = false
   uni.showToast({ title: '保存成功', icon: 'success' })
@@ -347,13 +352,13 @@ function copyFromOther() {
       <!-- 左侧菜单 -->
       <view class="sidebar">
         <view class="search-box">
-          <wd-icon name="search" size="28rpx" color="#a9aeb8" />
+          <wd-icon name="search" size="28rpx" color="rgba(0,0,0,.45)" />
           <input
             v-model="search"
             class="search-input"
             type="text"
             placeholder="搜索功能名称"
-            placeholder-style="color:#a9aeb8"
+            placeholder-style="color:rgba(0,0,0,.45)"
           />
         </view>
 
@@ -390,7 +395,7 @@ function copyFromOther() {
         </view>
 
         <view class="tip-bar">
-          <wd-icon name="info" size="28rpx" color="#165DFF" />
+          <wd-icon name="info" size="28rpx" color="#1677ff" />
           <text>
             开启车主展示后可单独设置是否向非车主展示；关闭车主展示时，非车主同步关闭。具体能力以设备支持为准
           </text>
@@ -414,7 +419,7 @@ function copyFromOther() {
                 <wd-switch
                   v-model="ft.ownerShown"
                   size="small"
-                  color="#165DFF"
+                  color="#1677ff"
                   @change="onOwnerSwitchChange(ft)"
                 />
               </view>
@@ -422,7 +427,7 @@ function copyFromOther() {
                 <wd-switch
                   v-model="ft.guestShown"
                   size="small"
-                  color="#165DFF"
+                  color="#1677ff"
                   :disabled="!ft.ownerShown"
                   @change="markDirty"
                 />
@@ -461,7 +466,7 @@ function copyFromOther() {
           :disabled="!dirty"
           @click="undoAll"
         >撤销修改</wd-button>
-        <wd-button type="primary" size="small" @click="saveAll">保存配置</wd-button>
+        <wd-button v-if="hasPermission('app.manage')" type="primary" size="small" @click="saveAll">保存配置</wd-button>
       </view>
     </view>
 
@@ -479,12 +484,12 @@ function copyFromOther() {
             <text class="drawer-sub">设置 APP 中可选的音效名称</text>
           </view>
           <view class="drawer-close" @click="closeDrawer">
-            <wd-icon name="close" size="36rpx" color="#4e5969" />
+            <wd-icon name="close" size="36rpx" color="rgba(0,0,0,.45)" />
           </view>
         </view>
 
         <view class="drawer-info">
-          <wd-icon name="info" size="28rpx" color="#165DFF" />
+          <wd-icon name="info" size="28rpx" color="#1677ff" />
           <text>仅编辑选项名称与展示状态，不上传音频文件</text>
         </view>
 
@@ -503,14 +508,14 @@ function copyFromOther() {
               type="text"
               maxlength="6"
               :placeholder="'音效' + (i + 1)"
-              placeholder-style="color:#c9cdd4"
+              placeholder-style="color:rgba(0,0,0,.45)"
               :class="{ 'dh-name-input--off': !opt.shown }"
             />
             <view class="dh-col dh-show">
               <wd-switch
                 v-model="opt.shown"
                 size="small"
-                color="#165DFF"
+                color="#1677ff"
               />
             </view>
           </view>
@@ -530,16 +535,19 @@ function copyFromOther() {
 </template>
 
 <style lang="scss" scoped>
-$primary: #165DFF;
-$primary-light: #eef4ff;
-$text-main: #1d2129;
-$text-2: #4e5969;
-$muted: #86909c;
-$muted-2: #a9aeb8;
-$rule: #e5e6eb;
-$warn: #ff7d00;
-$bg-page: #f7f8fa;
-$radius: 12rpx;
+$primary: #1677ff;
+$primary-hover: #4096ff;
+$primary-active: #0958d9;
+$primary-light: #e6f4ff;
+$text-main: rgba(0, 0, 0, .88);
+$text-2: rgba(0, 0, 0, .65);
+$muted: rgba(0, 0, 0, .45);
+$muted-2: rgba(0, 0, 0, .45);
+$rule: #d9d9d9;
+$split: #f0f0f0;
+$warn: #faad14;
+$bg-page: #f5f5f5;
+$radius: 16rpx;
 
 .page {
   min-height: 100vh;
@@ -563,28 +571,32 @@ $radius: 12rpx;
   justify-content: space-between;
   align-items: flex-start;
   margin: 24rpx 0 28rpx;
-  .page-title { display: block; font-size: 44rpx; font-weight: 700; color: $text-main; }
+  .page-title { display: block; font-size: 44rpx; font-weight: 600; color: $text-main; }
   .page-sub { display: block; font-size: 24rpx; color: $muted; margin-top: 10rpx; }
 }
 
 .layout { display: flex; gap: 24rpx; align-items: flex-start; }
 
 .sidebar {
-  width: 360rpx; flex-shrink: 0; background: #fff; border: 2rpx solid $rule;
-  border-radius: $radius; padding: 16rpx;
+  width: 360rpx; flex-shrink: 0; background: #fff; border: 2rpx solid $split;
+  border-radius: $radius; padding: 16rpx; box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, .06);
 }
 .search-box {
-  display: flex; align-items: center; gap: 12rpx; height: 68rpx; padding: 0 16rpx;
-  border: 2rpx solid $rule; border-radius: 10rpx; margin-bottom: 12rpx;
+  display: flex; align-items: center; gap: 12rpx; height: 64rpx; padding: 0 16rpx;
+  border: 2rpx solid $rule; border-radius: 12rpx; margin-bottom: 12rpx;
+  transition: border-color .2s, box-shadow .2s;
+  &:focus-within { border-color: $primary; box-shadow: 0 0 0 4rpx rgba(22, 119, 255, .1); }
   .search-input { flex: 1; font-size: 26rpx; color: $text-main; height: 100%; }
 }
 .cat-item {
   display: flex; justify-content: space-between; align-items: center;
-  height: 72rpx; padding: 0 20rpx; border-radius: 10rpx; font-size: 28rpx;
+  height: 72rpx; padding: 0 20rpx; border-radius: 12rpx; font-size: 28rpx;
   color: $text-main; position: relative; margin: 4rpx 0;
-  &:active { background: #f2f3f5; }
+  &:hover { background: #fafafa; }
+  &:active { background: #f5f5f5; }
   &--active {
     background: $primary-light; color: $primary; font-weight: 500;
+    &:hover { background: $primary-light; }
     .cat-indicator { display: block; }
     .cat-count { color: $primary; }
   }
@@ -597,8 +609,9 @@ $radius: 12rpx;
 }
 
 .main {
-  flex: 1; min-width: 0; background: #fff; border: 2rpx solid $rule;
+  flex: 1; min-width: 0; background: #fff; border: 2rpx solid $split;
   border-radius: $radius; padding: 24rpx 28rpx 20rpx;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, .06);
 }
 .main-head {
   display: flex; justify-content: space-between; align-items: center; margin-bottom: 16rpx;
@@ -610,7 +623,7 @@ $radius: 12rpx;
   display: flex; align-items: center; gap: 12rpx; font-size: 26rpx; color: $text-main;
 }
 .square-check {
-  width: 32rpx; height: 32rpx; border: 2rpx solid #c9cdd4; border-radius: 6rpx;
+  width: 32rpx; height: 32rpx; border: 2rpx solid $rule; border-radius: 6rpx;
   background: #fff; display: flex; align-items: center; justify-content: center;
   &--checked { background: $primary; border-color: $primary; }
   &__tick {
@@ -621,17 +634,17 @@ $radius: 12rpx;
 
 .tip-bar {
   display: flex; align-items: center; gap: 12rpx; background: $primary-light;
-  border-radius: 10rpx; padding: 18rpx 20rpx; font-size: 26rpx; color: $text-2; margin-bottom: 20rpx;
+  border-radius: 12rpx; padding: 18rpx 20rpx; font-size: 26rpx; color: $text-2; margin-bottom: 20rpx;
 }
 
-.table { font-size: 28rpx; }
+.table { font-size: 28rpx; color: $text-main; }
 .table-head, .table-row {
-  display: flex; align-items: center; padding: 20rpx 8rpx; border-bottom: 2rpx solid $rule;
+  display: flex; align-items: center; padding: 20rpx 8rpx; border-bottom: 2rpx solid $split;
 }
 .table-head {
-  background: #fafbfc; font-size: 26rpx; font-weight: 500; color: $text-2;
+  background: #fafafa; font-size: 26rpx; font-weight: 500; color: $text-2;
 }
-.table-row { &:active { background: #f7faff; } }
+.table-row { &:hover { background: #fafafa; } &:active { background: $primary-light; } }
 
 .col {
   padding: 0 12rpx; flex-shrink: 0;
@@ -644,14 +657,15 @@ $radius: 12rpx;
 .table--owner .col-switch { width: 170rpx; }
 
 .empty-row { text-align: center; padding: 60rpx 0; color: $muted; font-size: 26rpx; }
-.link-btn { color: $primary; font-size: 28rpx; &:active { opacity: 0.7; } }
+.link-btn { color: $primary; font-size: 28rpx; &:hover { color: $primary-hover; } &:active { color: $primary-active; } }
 .table-foot-tip { display: block; font-size: 22rpx; color: $muted-2; margin-top: 14rpx; }
 .muted { color: $muted-2; }
 
 .footer-bar {
   position: fixed; bottom: 0; left: 210rpx; right: 0; background: #fff;
-  border-top: 2rpx solid $rule; padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  border-top: 2rpx solid $split; padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
   display: flex; justify-content: space-between; align-items: center; z-index: 50;
+  box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, .04);
   .dirty-tip {
     display: flex; align-items: center; gap: 12rpx; font-size: 26rpx; color: $text-2;
     .dirty-dot { width: 16rpx; height: 16rpx; border-radius: 50%; background: $warn; }
@@ -662,23 +676,24 @@ $radius: 12rpx;
 .drawer { height: 100%; display: flex; flex-direction: column; background: #fff; }
 .drawer-head {
   padding: 36rpx 40rpx 24rpx; display: flex; justify-content: space-between; align-items: flex-start;
+  border-bottom: 2rpx solid $split;
   .drawer-title { font-size: 34rpx; font-weight: 600; color: $text-main; display: block; }
   .drawer-sub { font-size: 24rpx; color: $muted; margin-top: 8rpx; display: block; }
   .drawer-close {
     width: 60rpx; height: 60rpx; display: flex; align-items: center; justify-content: center;
-    border-radius: 10rpx; &:active { background: #f2f3f5; }
+    border-radius: 12rpx; &:hover, &:active { background: #f5f5f5; }
   }
 }
 .drawer-info {
-  margin: 0 40rpx 28rpx; background: $primary-light; border-radius: 10rpx;
+  margin: 24rpx 40rpx 28rpx; background: $primary-light; border-radius: 12rpx;
   padding: 20rpx 24rpx; display: flex; align-items: center; gap: 12rpx; font-size: 26rpx; color: $text-2;
 }
 .drawer-body { flex: 1; overflow-y: auto; padding: 0 40rpx; }
 .drawer-table-head, .drawer-row {
   display: flex; align-items: center; padding: 16rpx 6rpx;
 }
-.drawer-table-head { border-bottom: 2rpx solid $rule; font-size: 26rpx; font-weight: 500; color: $text-2; }
-.drawer-row { border-bottom: 2rpx solid #f2f3f5; font-size: 28rpx; }
+.drawer-table-head { background: #fafafa; border-bottom: 2rpx solid $split; font-size: 26rpx; font-weight: 500; color: $text-2; }
+.drawer-row { border-bottom: 2rpx solid $split; font-size: 28rpx; }
 
 .dh-col {
   padding: 0 8rpx; flex-shrink: 0;
@@ -687,12 +702,14 @@ $radius: 12rpx;
   &-show { width: 140rpx; display: flex; justify-content: flex-end; }
 }
 .dh-name-input {
-  width: 100%; height: 64rpx; border: 2rpx solid $rule; border-radius: 10rpx;
+  width: 100%; height: 64rpx; border: 2rpx solid $rule; border-radius: 12rpx;
   padding: 0 16rpx; font-size: 26rpx; color: $text-main; background: #fff;
-  &--off { background: #f7f8fa; }
+  box-sizing: border-box; transition: border-color .2s, box-shadow .2s;
+  &:focus { border-color: $primary; box-shadow: 0 0 0 4rpx rgba(22, 119, 255, .1); outline: none; }
+  &--off { background: #f5f5f5; }
 }
 .drawer-foot {
-  padding: 20rpx 40rpx 36rpx; border-top: 2rpx solid $rule;
+  padding: 20rpx 40rpx 36rpx; border-top: 2rpx solid $split;
   .foot-hint { font-size: 22rpx; color: $muted-2; display: block; margin-bottom: 12rpx; }
   .drawer-btns { display: flex; gap: 16rpx; margin-top: 24rpx; }
 }

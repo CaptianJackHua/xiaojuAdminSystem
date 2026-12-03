@@ -7,6 +7,15 @@
   },
   "pages": [
     {
+      "path": "pages/auth/login",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "管理员登录",
+        "navigationBarBackgroundColor": "#eef4ff",
+        "navigationBarTextStyle": "black"
+      }
+    },
+    {
       "path": "pages/index/index",
       "style": {
         "navigationStyle": "custom",
@@ -23,6 +32,14 @@
         "navigationBarBackgroundColor": "#ffffff",
         "navigationBarTextStyle": "black"
       }
+    },
+    {
+      "path": "pages/device-rule/list",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "车型判断配置", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/device-rule/editor",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "设备规则编辑与模拟", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/theme/list",
@@ -95,6 +112,30 @@
     {
       "path": "pages/message/admin/config",
       "style": { "navigationStyle": "custom", "navigationBarTitleText": "私信后台配置", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/popup/list",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "消息弹窗管理", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/popup/editor",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "弹窗配置与预览", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/popup/events",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "弹窗行为数据", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/system/admins",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "管理员管理", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/system/roles",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "角色权限", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/system/dictionaries",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "字典管理", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
     }
   ],
   "globalStyle": {

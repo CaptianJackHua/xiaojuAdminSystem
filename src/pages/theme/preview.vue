@@ -81,7 +81,7 @@ function refreshQr() {
       <!-- Tab 1：静态合成 -->
       <view v-if="activeTab === '静态合成'" class="tab-panel">
         <view class="panel-desc">
-          <wd-icon name="info" size="26rpx" color="#165DFF" />
+          <wd-icon name="info" size="26rpx" color="#1677ff" />
           <text>
             静态合成预览将当前皮肤的色彩 / 图片 / 组件配置合成到标准 UI 模板上，
             用于快速验色与排版。合成图仅用于预览，不会发布到线上。
@@ -299,12 +299,12 @@ function refreshQr() {
                 @click="testEnv = e.value"
               >
                 <text>{{ e.label }}</text>
-                <wd-icon v-if="testEnv === e.value" name="check" size="28rpx" color="#165DFF" />
+                <wd-icon v-if="testEnv === e.value" name="check" size="28rpx" color="#1677ff" />
               </view>
             </view>
 
             <view class="env-note">
-              <view class="note-title"><wd-icon name="info" size="24rpx" color="#165DFF" /> 说明</view>
+              <view class="note-title"><wd-icon name="info" size="24rpx" color="#1677ff" /> 说明</view>
               <text class="note-text">
                 · 真机预览仅走所选测试环境，不污染线上数据
                 · 皮肤配置通过 API 实时下发，无需重新打包 App
@@ -330,20 +330,21 @@ function refreshQr() {
 </template>
 
 <style lang="scss" scoped>
-$primary: #165DFF;
-$primary-light: #eef4ff;
-$text-main: #1d2129;
-$text-2: #4e5969;
-$muted: #86909c;
-$muted-2: #a9aeb8;
-$rule: #e5e6eb;
-$bg-page: #f7f8fa;
-$radius: 12rpx;
+$primary: #1677ff;
+$primary-hover: #4096ff;
+$primary-active: #0958d9;
+$primary-light: #e6f4ff;
+$text-main: rgba(0, 0, 0, .88);
+$text-2: rgba(0, 0, 0, .65);
+$muted: rgba(0, 0, 0, .45);
+$muted-2: rgba(0, 0, 0, .45);
+$rule: #d9d9d9;
+$split: #f0f0f0;
+$bg-page: #f5f5f5;
+$bg-secondary: #fafafa;
+$radius: 16rpx;
 
-.page {
-  min-height: 100vh; background: $bg-page;
-  padding: 24rpx 32rpx 40rpx 242rpx; box-sizing: border-box;
-}
+.page { min-height: 100vh; background: $bg-page; }
 .breadcrumb { font-size: 24rpx; color: $muted; display: flex; gap: 6rpx; align-items: center; .sep { color: $muted-2; } .cur { color: $text-main; } }
 .page-head {
   display: flex; justify-content: space-between; align-items: flex-start; margin: 24rpx 0 20rpx;
@@ -353,57 +354,60 @@ $radius: 12rpx;
 }
 
 .tabs {
-  display: flex; gap: 12rpx; background: #fff; border: 2rpx solid $rule; border-radius: $radius;
-  padding: 8rpx; margin-bottom: 20rpx;
+  display: flex; gap: 8rpx; background: #fff; border: 2rpx solid $rule; border-radius: $radius;
+  padding: 6rpx; margin-bottom: 16rpx;
 }
 .tab {
-  flex: 1; padding: 18rpx 0; text-align: center; border-radius: 10rpx;
-  font-size: 26rpx; color: $text-2;
-  &.active { background: $primary; color: #fff; font-weight: 500; }
+  flex: 1; padding: 14rpx 0; text-align: center; border-radius: 12rpx;
+  font-size: 24rpx; color: $text-2; transition: color .15s, background .15s;
+  &:hover { color: $primary-hover; background: $bg-secondary; }
+  &.active { background: $primary; color: #fff; font-weight: 500; &:hover { background: $primary-hover; color: #fff; } }
 }
 
 .tab-panel {
-  background: #fff; border: 2rpx solid $rule; border-radius: $radius; padding: 24rpx;
+  background: #fff; border: 2rpx solid $rule; border-radius: $radius; padding: 20rpx;
   min-height: 800rpx;
 }
 .panel-desc {
   display: flex; align-items: center; gap: 10rpx; background: $primary-light;
-  border-radius: 10rpx; padding: 16rpx 20rpx; font-size: 24rpx; color: $text-2; margin-bottom: 24rpx;
+  border-radius: 12rpx; padding: 14rpx 16rpx; font-size: 24rpx; color: $text-2; margin-bottom: 20rpx;
 }
 
 /* 静态合成 */
 .compose-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 20rpx;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 16rpx;
 }
 .compose-card {
-  border: 2rpx solid $rule; border-radius: $radius; overflow: hidden;
+  border: 2rpx solid $rule; border-radius: 12rpx; overflow: hidden; transition: border-color .15s;
+  &:hover { border-color: $primary-hover; }
   .compose-thumb {
     height: 180rpx; display: flex; align-items: flex-end; padding: 16rpx;
   }
   .compose-label { font-size: 22rpx; color: rgba(255, 255, 255, 0.9); background: rgba(0, 0, 0, 0.3); padding: 4rpx 10rpx; border-radius: 4rpx; }
   .compose-label.text-dark { color: $text-main; background: rgba(255, 255, 255, 0.9); }
   .compose-name {
-    display: block; padding: 12rpx 16rpx; font-size: 22rpx; color: $muted; border-top: 2rpx solid $rule;
+    display: block; padding: 12rpx 16rpx; font-size: 22rpx; color: $muted; border-top: 2rpx solid $split;
   }
 }
 .compose-footer {
-  margin-top: 24rpx; padding-top: 20rpx; border-top: 2rpx solid $rule;
+  margin-top: 20rpx; padding-top: 16rpx; border-top: 2rpx solid $split;
   display: flex; justify-content: space-between; align-items: center; font-size: 24rpx; color: $text-2;
   .strong { color: $text-main; font-weight: 500; }
 }
 .btns-inline { display: flex; gap: 16rpx; }
 
 /* 双端并排 */
-.tab-panel--side { display: flex; gap: 24rpx; }
+.tab-panel--side { display: flex; gap: 16rpx; }
 .side-preview {
-  flex: 1; border: 2rpx solid $rule; border-radius: $radius; padding: 16rpx;
+  flex: 1; border: 2rpx solid $rule; border-radius: $radius; padding: 12rpx;
   display: flex; flex-direction: column;
 }
-.side-header { display: flex; justify-content: space-between; align-items: center; padding: 8rpx 8rpx 12rpx; border-bottom: 2rpx solid $rule; margin-bottom: 16rpx; }
-.seg--row { display: flex; gap: 4rpx; background: #f2f3f5; border-radius: 8rpx; padding: 4rpx; }
+.side-header { display: flex; justify-content: space-between; align-items: center; padding: 8rpx 8rpx 12rpx; border-bottom: 2rpx solid $split; margin-bottom: 12rpx; }
+.seg--row { display: flex; gap: 4rpx; background: $bg-page; border-radius: 12rpx; padding: 4rpx; }
 .seg--row .seg-item {
-  padding: 8rpx 18rpx; border-radius: 6rpx; font-size: 22rpx; color: $text-2;
-  &.active { background: $primary; color: #fff; font-weight: 500; }
+  padding: 8rpx 16rpx; border-radius: 8rpx; font-size: 22rpx; color: $text-2; transition: color .15s, background .15s;
+  &:hover { color: $primary-hover; }
+  &.active { background: $primary; color: #fff; font-weight: 500; &:hover { color: #fff; background: $primary-hover; } }
 }
 .side-body { display: flex; justify-content: center; padding: 20rpx 0; }
 
@@ -475,7 +479,7 @@ $radius: 12rpx;
 .qr-desc { display: block; font-size: 22rpx; color: $muted; margin-top: 6rpx; }
 .qr-url-row {
   display: flex; align-items: center; gap: 12rpx; width: 100%;
-  background: #f7f8fa; border-radius: 8rpx; padding: 10rpx 14rpx;
+  background: $bg-secondary; border: 2rpx solid $split; border-radius: 12rpx; padding: 10rpx 14rpx;
 }
 .qr-url { flex: 1; font-size: 20rpx; color: $text-2; word-break: break-all; }
 
@@ -483,14 +487,15 @@ $radius: 12rpx;
 .env-label { font-size: 24rpx; color: $muted; }
 .env-list { display: flex; gap: 12rpx; flex-wrap: wrap; }
 .env-item {
-  padding: 14rpx 24rpx; border-radius: 8rpx; border: 2rpx solid $rule;
-  font-size: 26rpx; color: $text-2; background: #fff;
-  display: flex; align-items: center; gap: 8rpx;
+  padding: 12rpx 20rpx; border-radius: 12rpx; border: 2rpx solid $rule;
+  font-size: 24rpx; color: $text-2; background: #fff;
+  display: flex; align-items: center; gap: 8rpx; transition: color .15s, border-color .15s;
+  &:hover { color: $primary-hover; border-color: $primary-hover; }
   &.active { background: $primary-light; color: $primary; border-color: $primary; font-weight: 500; }
 }
 
 .env-note {
-  background: #f7f8fa; border-radius: $radius; padding: 16rpx 20rpx;
+  background: $bg-secondary; border: 2rpx solid $split; border-radius: 12rpx; padding: 14rpx 16rpx;
 }
 .note-title { display: flex; align-items: center; gap: 6rpx; font-size: 24rpx; color: $text-2; margin-bottom: 10rpx; font-weight: 500; }
 .note-text { display: block; font-size: 22rpx; color: $muted; line-height: 1.8; }
@@ -501,7 +506,7 @@ $radius: 12rpx;
 .audience-title { display: block; font-size: 24rpx; color: $text-main; font-weight: 500; margin-bottom: 12rpx; }
 .audience-tags { display: flex; gap: 10rpx; flex-wrap: wrap; }
 .tag {
-  padding: 6rpx 14rpx; background: #eef4ff; color: $primary; font-size: 22rpx;
-  border-radius: 6rpx;
+  padding: 6rpx 14rpx; background: $primary-light; color: $primary; font-size: 22rpx;
+  border-radius: 12rpx;
 }
 </style>

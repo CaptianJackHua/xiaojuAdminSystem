@@ -5,7 +5,7 @@ import {
   createMockConversations, createMockMessages, createMockReports, createMockUsers, createMockConfig
 } from './mock'
 
-const STORAGE_KEY = 'xj-message-demo-v1'
+const STORAGE_KEY = 'xj-message-demo-v2'
 
 export interface MessageState {
   users: User[]
@@ -15,6 +15,7 @@ export interface MessageState {
   reports: ReportTicket[]
   config: MessageConfig
   currentUserId: string
+  globalMuted: boolean
 }
 
 export interface SendCheck {
@@ -33,7 +34,8 @@ function createInitialState(): MessageState {
     blocks: [],
     reports: createMockReports(),
     config: createMockConfig(),
-    currentUserId: CURRENT_USER_ID
+    currentUserId: CURRENT_USER_ID,
+    globalMuted: false
   }
 }
 
@@ -128,13 +130,6 @@ export function canSend(conversation: Conversation, senderId = messageState.curr
   if (sender.status === 'banned') return { ...base, ok: false, reason: '账号已被封禁，无法发送私信' }
   if (sender.status === 'limited') return { ...base, ok: false, reason: '账号已被限制私信，暂时无法发送' }
   if (peer.status === 'banned') return { ...base, ok: false, reason: '对方账号已被封禁，无法接收私信' }
-  const teenInvolved = sender.teen || peer.teen
-  if (teenInvolved && !messageState.config.teenMessageEnabled) {
-    return { ...base, ok: false, reason: '青少年模式已关闭私信功能' }
-  }
-  if (teenInvolved && !mutual) {
-    return { ...base, ok: false, reason: sender.teen ? '青少年模式仅支持与互关好友私信' : '青少年账号仅接收互关好友消息' }
-  }
   if (mutual) return { ...base, ok: true, reason: '' }
   if (!peer.allowStranger) return { ...base, ok: false, reason: '对方不接收陌生人消息' }
   if (base.remaining <= 0) return { ...base, ok: false, reason: '消息次数已用完，互关后可以继续聊天' }

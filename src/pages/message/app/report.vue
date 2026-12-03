@@ -116,7 +116,7 @@ function submitReport() {
                   class="note-input"
                   maxlength="200"
                   placeholder="请描述遇到的问题，便于审核人员核实"
-                  placeholder-style="color:#a9aeb8"
+                  placeholder-style="color:rgba(0,0,0,.45)"
                 />
                 <text class="word-count">{{ note.length }}/200</text>
               </view>
@@ -147,47 +147,46 @@ function submitReport() {
 </template>
 
 <style lang="scss" scoped>
-.page { min-height: 100vh; padding: 24rpx 32rpx 40rpx 242rpx; box-sizing: border-box; background: #f7f8fa; }
-.breadcrumb { display: flex; gap: 6rpx; color: #86909c; font-size: 24rpx; .sep { color: #c9cdd4; } .cur { color: #1d2129; } }
+.page { min-height: 100vh; box-sizing: border-box; background: #f5f5f5; }
+.breadcrumb { display: flex; gap: 6rpx; color: rgba(0, 0, 0, 0.45); font-size: 24rpx; .sep { color: rgba(0, 0, 0, 0.45); } .cur { color: rgba(0, 0, 0, 0.88); } }
 .page-head { display: flex; justify-content: space-between; align-items: flex-start; margin: 24rpx 0 20rpx; }
-.page-title { display: block; color: #1d2129; font-size: 44rpx; font-weight: 700; }
-.page-sub { display: block; margin-top: 10rpx; color: #86909c; font-size: 24rpx; }
 .demo-stage { display: flex; justify-content: center; padding: 12rpx 0 32rpx; }
 
-.app-screen { height: 100%; display: flex; flex-direction: column; color: #1d2129; background: #f7f8fa; }
-.mobile-title { height: 58px; flex-shrink: 0; padding: 0 18px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid #f2f3f5; }
+.app-screen { height: 100%; display: flex; flex-direction: column; color: rgba(0, 0, 0, 0.88); background: #f5f5f5; }
+.mobile-title { height: 58px; flex-shrink: 0; padding: 0 18px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid #f0f0f0; }
 .mobile-heading { font-size: 20px; font-weight: 700; }
-.mobile-caption { color: #a9aeb8; font-size: 10px; }
+.mobile-caption { color: rgba(0, 0, 0, 0.45); font-size: 10px; }
 .report-scroll { flex: 1; min-height: 0; }
-.target-card { margin: 12px 14px 0; padding: 14px; box-sizing: border-box; display: flex; align-items: center; border-radius: 12px; background: #fff; }
+.target-card { margin: 12px 14px 0; padding: 14px; box-sizing: border-box; display: flex; align-items: center; border: 1px solid #f0f0f0; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04); }
 .target-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 17px; font-weight: 600; }
 .target-info { flex: 1; margin-left: 11px; }
-.section-label { display: block; color: #86909c; font-size: 9px; }
+.section-label { display: block; color: rgba(0, 0, 0, 0.45); font-size: 9px; }
 .target-name { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; }
-.target-id { color: #a9aeb8; font-size: 10px; }
-.form-card { margin: 10px 14px 0; padding: 14px; box-sizing: border-box; border-radius: 12px; background: #fff; }
+.target-id { color: rgba(0, 0, 0, 0.45); font-size: 10px; }
+.form-card { margin: 10px 14px 0; padding: 14px; box-sizing: border-box; border: 1px solid #f0f0f0; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04); }
 .card-title { display: block; margin-bottom: 12px; font-size: 13px; font-weight: 600; }
-.evidence-content { padding: 11px 12px; box-sizing: border-box; border-left: 3px solid #c9d8ff; border-radius: 3px 8px 8px 3px; background: #f7f8fa; }
-.evidence-text { display: block; color: #4e5969; font-size: 12px; line-height: 19px; word-break: break-all; }
-.evidence-time { display: block; margin-top: 7px; color: #a9aeb8; font-size: 9px; }
-.no-evidence { color: #a9aeb8; font-size: 11px; }
+.evidence-content { padding: 11px 12px; box-sizing: border-box; border-left: 3px solid #1677ff; border-radius: 3px 8px 8px 3px; background: #fafafa; }
+.evidence-text { display: block; color: rgba(0, 0, 0, 0.65); font-size: 12px; line-height: 19px; word-break: break-all; }
+.evidence-time { display: block; margin-top: 7px; color: rgba(0, 0, 0, 0.45); font-size: 9px; }
+.no-evidence { color: rgba(0, 0, 0, 0.45); font-size: 11px; }
 .report-types { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-.report-type { height: 36px; padding: 0 10px; box-sizing: border-box; display: flex; align-items: center; border: 1px solid #e5e6eb; border-radius: 8px; color: #4e5969; font-size: 12px; }
-.report-type.selected { color: #165DFF; border-color: #165DFF; background: #f2f6ff; }
-.radio { width: 14px; height: 14px; margin-right: 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid #c9cdd4; border-radius: 50%; }
-.selected .radio { border-color: #165DFF; }
-.radio-dot { width: 6px; height: 6px; border-radius: 50%; background: #165DFF; }
-.note-input { width: 100%; height: 86px; padding: 10px 11px; box-sizing: border-box; border-radius: 8px; color: #1d2129; background: #f7f8fa; font-size: 12px; line-height: 19px; }
-.word-count { display: block; margin-top: 5px; color: #a9aeb8; font-size: 9px; text-align: right; }
+.report-type { height: 36px; padding: 0 10px; box-sizing: border-box; display: flex; align-items: center; border: 1px solid #d9d9d9; border-radius: 8px; color: rgba(0, 0, 0, 0.65); font-size: 12px; }
+.report-type.selected { color: #1677ff; border-color: #1677ff; background: #e6f4ff; }
+.radio { width: 14px; height: 14px; margin-right: 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid #d9d9d9; border-radius: 50%; }
+.selected .radio { border-color: #1677ff; }
+.radio-dot { width: 6px; height: 6px; border-radius: 50%; background: #1677ff; }
+.note-input { width: 100%; height: 86px; padding: 10px 11px; box-sizing: border-box; border: 1px solid #f0f0f0; border-radius: 8px; color: rgba(0, 0, 0, 0.88); background: #fafafa; font-size: 12px; line-height: 19px; }
+.word-count { display: block; margin-top: 5px; color: rgba(0, 0, 0, 0.45); font-size: 9px; text-align: right; }
 .screenshot-card { margin-bottom: 14px; }
 .screenshot-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
 .screenshot-item, .upload-button { height: 82px; overflow: hidden; border-radius: 8px; }
-.screenshot-item { position: relative; background: #f2f3f5; }
+.screenshot-item { position: relative; background: #f0f0f0; }
 .screenshot-image { width: 100%; height: 100%; }
-.delete-image { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; color: #fff; background: rgba(29, 33, 41, 0.68); font-size: 9px; line-height: 22px; text-align: center; }
-.upload-button { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px dashed #c9cdd4; color: #86909c; background: #fafbfc; font-size: 10px; }
-.upload-plus { margin-bottom: 3px; color: #a9aeb8; font-size: 24px; font-weight: 300; line-height: 26px; }
-.upload-hint { display: block; margin-top: 9px; color: #a9aeb8; font-size: 9px; }
-.report-footer { flex-shrink: 0; padding: 11px 14px 15px; background: #fff; border-top: 1px solid #f2f3f5; }
-.submit-button { height: 42px; border-radius: 22px; color: #fff; background: #165DFF; font-size: 14px; font-weight: 600; line-height: 42px; text-align: center; }
+.delete-image { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; color: #fff; background: rgba(0, 0, 0, 0.65); font-size: 9px; line-height: 22px; text-align: center; }
+.upload-button { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px dashed #d9d9d9; color: rgba(0, 0, 0, 0.45); background: #fafafa; font-size: 10px; }
+.upload-plus { margin-bottom: 3px; color: rgba(0, 0, 0, 0.45); font-size: 24px; font-weight: 300; line-height: 26px; }
+.upload-hint { display: block; margin-top: 9px; color: rgba(0, 0, 0, 0.45); font-size: 9px; }
+.report-footer { flex-shrink: 0; padding: 11px 14px 15px; background: #fff; border-top: 1px solid #f0f0f0; }
+.submit-button { height: 42px; border-radius: 22px; color: #fff; background: #1677ff; font-size: 14px; font-weight: 600; line-height: 42px; text-align: center; }
+.submit-button:active { background: #0958d9; }
 </style>

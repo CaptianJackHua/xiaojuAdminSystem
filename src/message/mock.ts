@@ -9,7 +9,6 @@ export interface User {
   id: string
   nickname: string
   avatarColor: string
-  teen: boolean
   allowStranger: boolean
   followingIds: string[]
   status: UserStatus
@@ -72,7 +71,11 @@ export interface MessageConfig {
   replyBonus: number
   recallSeconds: number
   retentionDays: number
-  teenMessageEnabled: boolean
+  // 安全治理与限流
+  muteDefaultDays: number
+  minutelyRateLimit: number
+  sensitiveFilterEnabled: boolean
+  sensitiveFilterAction: 'mask' | 'block'
 }
 
 export const CURRENT_USER_ID = 'u-me'
@@ -105,13 +108,12 @@ export function formatShortTime(value: string) {
 
 export function createMockUsers(): User[] {
   return [
-    { id: CURRENT_USER_ID, nickname: '小驹骑士', avatarColor: '#165DFF', teen: false, allowStranger: true, followingIds: ['u-2', 'u-3'], status: 'normal', signature: '热爱骑行，记录每一公里' },
-    { id: 'u-2', nickname: '林晓', avatarColor: '#00B42A', teen: false, allowStranger: true, followingIds: [CURRENT_USER_ID], status: 'normal', signature: '城市通勤骑行爱好者' },
-    { id: 'u-3', nickname: '阿峰', avatarColor: '#722ED1', teen: false, allowStranger: true, followingIds: [CURRENT_USER_ID], status: 'normal', signature: '周末长途，风雨无阻' },
-    { id: 'u-4', nickname: '米粒', avatarColor: '#FF7D00', teen: false, allowStranger: true, followingIds: [CURRENT_USER_ID], status: 'normal', signature: '刚入手小驹GO，请多关照' },
-    { id: 'u-5', nickname: '陈默', avatarColor: '#86909C', teen: false, allowStranger: false, followingIds: [], status: 'normal', signature: '只和熟悉的人聊天' },
-    { id: 'u-6', nickname: '小鹿', avatarColor: '#F53F3F', teen: true, allowStranger: false, followingIds: [], status: 'normal', signature: '青少年模式演示账号' },
-    { id: 'u-7', nickname: '星辰大海', avatarColor: '#0FC6C2', teen: false, allowStranger: true, followingIds: [], status: 'normal', signature: '骑行装备交流' }
+    { id: CURRENT_USER_ID, nickname: '小驹骑士', avatarColor: '#165DFF', allowStranger: true, followingIds: ['u-2', 'u-3'], status: 'normal', signature: '热爱骑行，记录每一公里' },
+    { id: 'u-2', nickname: '林晓', avatarColor: '#00B42A', allowStranger: true, followingIds: [CURRENT_USER_ID], status: 'normal', signature: '城市通勤骑行爱好者' },
+    { id: 'u-3', nickname: '阿峰', avatarColor: '#722ED1', allowStranger: true, followingIds: [CURRENT_USER_ID], status: 'normal', signature: '周末长途，风雨无阻' },
+    { id: 'u-4', nickname: '米粒', avatarColor: '#FF7D00', allowStranger: true, followingIds: [CURRENT_USER_ID], status: 'normal', signature: '刚入手小驹GO，请多关照' },
+    { id: 'u-5', nickname: '陈默', avatarColor: '#86909C', allowStranger: false, followingIds: [], status: 'normal', signature: '只和熟悉的人聊天' },
+    { id: 'u-7', nickname: '星辰大海', avatarColor: '#0FC6C2', allowStranger: true, followingIds: [], status: 'normal', signature: '骑行装备交流' }
   ]
 }
 
@@ -151,5 +153,14 @@ export function createMockReports(): ReportTicket[] {
 }
 
 export function createMockConfig(): MessageConfig {
-  return { initialLimit: 1, replyBonus: 3, recallSeconds: 120, retentionDays: 180, teenMessageEnabled: true }
+  return {
+    initialLimit: 1,
+    replyBonus: 3,
+    recallSeconds: 120,
+    retentionDays: 180,
+    muteDefaultDays: 7,
+    minutelyRateLimit: 20,
+    sensitiveFilterEnabled: true,
+    sensitiveFilterAction: 'mask'
+  }
 }

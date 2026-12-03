@@ -9,6 +9,13 @@ import { ref, reactive } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { useDialog } from '@wot-ui/ui/components/wd-dialog'
 import { mockEditorGroups, EditorGroup, EditorItem, ASSET_BASE } from '@/theme/mock'
+import { hasPermission } from '@/system/auth'
+
+function ensureManagePermission() {
+  if (hasPermission('theme.manage')) return true
+  uni.showToast({ title: '没有主题编辑权限', icon: 'none' })
+  return false
+}
 
 const resetDialog = useDialog('reset')
 
@@ -41,6 +48,7 @@ const mode = ref<ThemeMode>('light')
 const previewTab = ref<PreviewTab>('ride')
 
 function updateItem(groupKey: string, itemKey: string, v: string) {
+  if (!ensureManagePermission()) return
   const g = groups.find((g) => g.key === groupKey)
   const it = g?.items.find((i) => i.key === itemKey)
   if (it) it.value = v
@@ -49,6 +57,7 @@ function updateItem(groupKey: string, itemKey: string, v: string) {
 
 // 重置
 async function resetGroup() {
+  if (!ensureManagePermission()) return
   const g = currentGroup()
   if (!g) return
   try {
@@ -64,6 +73,7 @@ async function resetGroup() {
   } catch { /* 用户取消 */ }
 }
 async function resetAll() {
+  if (!ensureManagePermission()) return
   try {
     await resetDialog.confirm({
       title: '重置全部配置？',
@@ -79,6 +89,7 @@ async function resetAll() {
 
 // 上传：每个位置独立上传，上传后回填服务器地址
 function uploadMedia(groupKey: string, itemKey: string) {
+  if (!ensureManagePermission()) return
   const g = groups.find((x) => x.key === groupKey)
   const it = g?.items.find((i) => i.key === itemKey)
   if (!g || !it) return
@@ -121,6 +132,7 @@ function openMedia(it: EditorItem) {
 
 // 清空已上传内容
 function clearMedia(groupKey: string, itemKey: string) {
+  if (!ensureManagePermission()) return
   const g = groups.find((x) => x.key === groupKey)
   const it = g?.items.find((i) => i.key === itemKey)
   if (!it) return
@@ -131,7 +143,7 @@ function clearMedia(groupKey: string, itemKey: string) {
 }
 
 // 预览色值
-function color(key: string, fb = '#165DFF') {
+function color(key: string, fb = '#1677ff') {
   for (const g of groups) {
     const it = g.items.find((i) => i.key === key)
     if (it && it.type === 'color') return it.value
@@ -141,12 +153,16 @@ function color(key: string, fb = '#165DFF') {
 function bg() { return mode.value === 'dark' ? '#141414' : color('bg', '#F7F8FA') }
 function textMain() { return mode.value === 'dark' ? '#fff' : color('text', '#1D2129') }
 function textSub() { return mode.value === 'dark' ? 'rgba(255,255,255,0.6)' : color('text-sub', '#4E5969') }
-function primary() { return color('primary', '#165DFF') }
+function primary() { return color('primary', '#1677ff') }
 function secondary() { return color('secondary', '#4080FF') }
-function tabActive() { return color('tab-active-color', '#165DFF') }
+function tabActive() { return color('tab-active-color', '#1677ff') }
 function tabInactive() { return color('tab-inactive-color', '#86909C') }
 
-function saveAll() { dirty.value = false; uni.showToast({ title: '已保存草稿', icon: 'success' }) }
+function saveAll() {
+  if (!ensureManagePermission()) return
+  dirty.value = false
+  uni.showToast({ title: '已保存草稿', icon: 'success' })
+}
 </script>
 
 <template>
@@ -163,7 +179,7 @@ function saveAll() { dirty.value = false; uni.showToast({ title: '已保存草�
           <text class="page-title">皮肤编辑器</text>
           <text class="page-sub">左侧分组配置 · 右侧实时预览 · 配置项与预览位置一一对应</text>
         </view>
-        <view class="head-btns">
+        <view v-if="hasPermission('theme.manage')" class="head-btns">
           <wd-button plain size="small" @click="resetGroup">重置当前分组</wd-button>
           <wd-button plain size="small" @click="resetAll">重置全部</wd-button>
           <wd-button plain type="primary" size="small" :disabled="!dirty" @click="saveAll">保存草稿</wd-button>
@@ -175,7 +191,7 @@ function saveAll() { dirty.value = false; uni.showToast({ title: '已保存草�
         <!-- 左侧分组导航 -->
         <view class="group-nav">
           <view class="skin-info">
-            <input v-model="skinName" class="skin-name-input" placeholder="皮肤名称" placeholder-style="color:#c9cdd4" />
+            <input v-model="skinName" class="skin-name-input" placeholder="皮肤名称" placeholder-style="color:rgba(0,0,0,.45)" :disabled="!hasPermission('theme.manage')" />
             <text class="skin-code">{{ skinCode }}</text>
           </view>
           <view
@@ -229,11 +245,12 @@ function saveAll() { dirty.value = false; uni.showToast({ title: '已保存草�
                   </view>
                   <view class="media-btns">
                     <wd-button
+                      v-if="hasPermission('theme.manage')"
                       plain type="primary" size="mini"
                       @click="uploadMedia(currentGroup()!.key, it.key)"
                     >{{ it.url ? '重新上传' : '上传' }}</wd-button>
                     <wd-button v-if="it.url" plain size="mini" @click="openMedia(it)">下载</wd-button>
-                    <wd-button v-if="it.url" plain type="error" size="mini" @click="clearMedia(currentGroup()!.key, it.key)">清空</wd-button>
+                    <wd-button v-if="it.url && hasPermission('theme.manage')" plain type="error" size="mini" @click="clearMedia(currentGroup()!.key, it.key)">清空</wd-button>
                   </view>
                 </view>
 
@@ -262,18 +279,18 @@ function saveAll() { dirty.value = false; uni.showToast({ title: '已保存草�
           <view class="preview-toolbar">
             <view class="seg">
               <view class="seg-item" :class="{ active: platform === 'ios' }" @click="platform = 'ios'">
-                <wd-icon name="phone" size="24rpx" :color="platform === 'ios' ? '#fff' : '#4e5969'" /><text>iOS</text>
+                <wd-icon name="phone" size="24rpx" :color="platform === 'ios' ? '#fff' : 'rgba(0,0,0,.65)'" /><text>iOS</text>
               </view>
               <view class="seg-item" :class="{ active: platform === 'android' }" @click="platform = 'android'">
-                <wd-icon name="phone" size="24rpx" :color="platform === 'android' ? '#fff' : '#4e5969'" /><text>Android</text>
+                <wd-icon name="phone" size="24rpx" :color="platform === 'android' ? '#fff' : 'rgba(0,0,0,.65)'" /><text>Android</text>
               </view>
             </view>
             <view class="seg">
               <view class="seg-item" :class="{ active: mode === 'light' }" @click="mode = 'light'">
-                <wd-icon name="sunny" size="24rpx" :color="mode === 'light' ? '#fff' : '#4e5969'" /><text>明</text>
+                <wd-icon name="sunny" size="24rpx" :color="mode === 'light' ? '#fff' : 'rgba(0,0,0,.65)'" /><text>明</text>
               </view>
               <view class="seg-item" :class="{ active: mode === 'dark' }" @click="mode = 'dark'">
-                <wd-icon name="moon" size="24rpx" :color="mode === 'dark' ? '#fff' : '#4e5969'" /><text>暗</text>
+                <wd-icon name="moon" size="24rpx" :color="mode === 'dark' ? '#fff' : 'rgba(0,0,0,.65)'" /><text>暗</text>
               </view>
             </view>
           </view>
@@ -506,11 +523,13 @@ function saveAll() { dirty.value = false; uni.showToast({ title: '已保存草�
 </template>
 
 <style lang="scss" scoped>
-$primary: #165DFF; $primary-light: #eef4ff;
-$text-main: #1d2129; $text-2: #4e5969; $muted: #86909c; $muted-2: #a9aeb8;
-$rule: #e5e6eb; $bg-page: #f7f8fa;
+$primary: #1677ff; $primary-hover: #4096ff; $primary-active: #0958d9; $primary-light: #e6f4ff;
+$text-main: rgba(0, 0, 0, .88); $text-2: rgba(0, 0, 0, .65);
+$muted: rgba(0, 0, 0, .45); $muted-2: rgba(0, 0, 0, .45);
+$rule: #d9d9d9; $split: #f0f0f0; $bg-page: #f5f5f5; $bg-secondary: #fafafa;
+$warning: #faad14;
 
-.page { min-height: 100vh; background: $bg-page; padding: 24rpx 32rpx 40rpx 242rpx; box-sizing: border-box; }
+.page { min-height: 100vh; background: $bg-page; }
 .breadcrumb { font-size: 24rpx; color: $muted; display: flex; gap: 6rpx; align-items: center; .sep { color: $muted-2; } .cur { color: $text-main; } }
 .page-head {
   display: flex; justify-content: space-between; align-items: flex-start; margin: 24rpx 0 20rpx; flex-wrap: wrap; gap: 16rpx;
@@ -519,34 +538,35 @@ $rule: #e5e6eb; $bg-page: #f7f8fa;
   .head-btns { display: flex; gap: 12rpx; flex-wrap: wrap; }
 }
 
-.layout { display: flex; gap: 20rpx; align-items: flex-start; }
+.layout { display: flex; gap: 16rpx; align-items: flex-start; }
 
 /* 左侧分组导航 */
-.group-nav { width: 200rpx; flex-shrink: 0; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; padding: 12rpx; }
-.skin-info { padding: 12rpx; border-bottom: 2rpx solid $rule; margin-bottom: 8rpx; }
-.skin-name-input { width: 100%; height: 48rpx; border: 2rpx solid $rule; border-radius: 8rpx; padding: 0 10rpx; font-size: 22rpx; color: $text-main; }
+.group-nav { width: 200rpx; flex-shrink: 0; background: #fff; border: 2rpx solid $rule; border-radius: 16rpx; padding: 10rpx; }
+.skin-info { padding: 10rpx; border-bottom: 2rpx solid $split; margin-bottom: 8rpx; }
+.skin-name-input { width: 100%; height: 48rpx; border: 2rpx solid $rule; border-radius: 12rpx; padding: 0 10rpx; font-size: 22rpx; color: $text-main; }
 .skin-code { display: block; margin-top: 6rpx; font-size: 18rpx; color: $muted; }
 .group-item {
-  display: flex; justify-content: space-between; align-items: center; height: 64rpx; padding: 0 16rpx;
-  border-radius: 10rpx; font-size: 22rpx; color: $text-main; margin: 4rpx 0;
+  display: flex; justify-content: space-between; align-items: center; height: 60rpx; padding: 0 14rpx;
+  border-radius: 12rpx; font-size: 22rpx; color: $text-main; margin: 4rpx 0; transition: color .15s, background .15s;
+  &:hover { background: $bg-secondary; color: $primary-hover; }
   &.active { background: $primary-light; color: $primary; font-weight: 500; }
 }
 .group-count { font-size: 18rpx; color: $muted; }
 
-.editor-panel { flex: 1; min-width: 0; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; padding: 24rpx; min-height: 1000rpx; }
-.panel-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12rpx; border-bottom: 2rpx solid $rule; margin-bottom: 16rpx; }
+.editor-panel { flex: 1; min-width: 0; background: #fff; border: 2rpx solid $rule; border-radius: 16rpx; padding: 20rpx; min-height: 1000rpx; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12rpx; border-bottom: 2rpx solid $split; margin-bottom: 12rpx; }
 .panel-title { font-size: 28rpx; font-weight: 600; color: $text-main; }
 .panel-hint { font-size: 20rpx; color: $muted; }
 
-.row { display: flex; align-items: center; justify-content: space-between; padding: 14rpx 0; border-bottom: 2rpx solid #f2f3f5; }
+.row { display: flex; align-items: center; justify-content: space-between; padding: 12rpx 0; border-bottom: 2rpx solid $split; }
 .row-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2rpx; }
 .row-label__text { font-size: 24rpx; color: $text-main; }
 .row-label__hint { font-size: 20rpx; color: $muted; }
 .row-control { display: flex; align-items: center; gap: 10rpx; }
 .row-control--color { width: 260rpx; }
 .row--media { flex-direction: column; align-items: stretch; gap: 10rpx; }
-.color-swatch { width: 40rpx; height: 40rpx; border-radius: 6rpx; border: 2rpx solid #f2f3f5; flex-shrink: 0; }
-.color-input { flex: 1; height: 52rpx; border: 2rpx solid $rule; border-radius: 6rpx; padding: 0 10rpx; font-size: 22rpx; color: $text-main; width: 100%; }
+.color-swatch { width: 40rpx; height: 40rpx; border-radius: 6rpx; border: 2rpx solid #f0f0f0; flex-shrink: 0; }
+.color-input { flex: 1; height: 52rpx; border: 2rpx solid $rule; border-radius: 12rpx; padding: 0 10rpx; font-size: 22rpx; color: $text-main; width: 100%; }
 .img-thumb { width: 56rpx; height: 56rpx; border-radius: 8rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
 /* 媒体上传块 */
@@ -556,27 +576,30 @@ $rule: #e5e6eb; $bg-page: #f7f8fa;
 .media-name { font-size: 22rpx; color: $text-main; font-weight: 500; }
 .media-url {
   font-size: 18rpx; color: $primary; word-break: break-all; line-height: 1.4;
+  &:hover { color: $primary-hover; }
   &--empty { color: $muted; }
 }
 .media-btns { display: flex; gap: 8rpx; flex-wrap: wrap; }
-.text-pill { padding: 8rpx 16rpx; background: #f2f3f5; border-radius: 6rpx; font-size: 22rpx; color: $text-2; }
-.dirty-hint { display: flex; align-items: center; gap: 8rpx; margin-top: 12rpx; font-size: 22rpx; color: #ff7d00; }
-.dirty-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: #ff7d00; }
+.text-pill { padding: 8rpx 14rpx; background: $bg-secondary; border: 2rpx solid $split; border-radius: 12rpx; font-size: 22rpx; color: $text-2; }
+.dirty-hint { display: flex; align-items: center; gap: 8rpx; margin-top: 12rpx; font-size: 22rpx; color: $warning; }
+.dirty-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: $warning; }
 
 /* 预览列 */
-.preview-column { width: 440rpx; flex-shrink: 0; background: #fff; border: 2rpx solid $rule; border-radius: 12rpx; padding: 12rpx 12rpx 16rpx; }
-.preview-toolbar { display: flex; justify-content: space-between; padding: 4rpx 4rpx 10rpx; border-bottom: 2rpx solid $rule; }
-.seg { display: flex; background: #f2f3f5; border-radius: 8rpx; padding: 4rpx; gap: 4rpx; }
+.preview-column { width: 440rpx; flex-shrink: 0; background: #fff; border: 2rpx solid $rule; border-radius: 16rpx; padding: 12rpx 12rpx 16rpx; }
+.preview-toolbar { display: flex; justify-content: space-between; padding: 4rpx 4rpx 10rpx; border-bottom: 2rpx solid $split; }
+.seg { display: flex; background: $bg-page; border-radius: 12rpx; padding: 4rpx; gap: 4rpx; }
 .seg-item {
-  flex: 1; padding: 8rpx 14rpx; border-radius: 6rpx; font-size: 20rpx; color: $text-2;
-  display: flex; align-items: center; justify-content: center; gap: 6rpx;
-  &.active { background: $primary; color: #fff; font-weight: 500; }
+  flex: 1; padding: 8rpx 14rpx; border-radius: 8rpx; font-size: 20rpx; color: $text-2;
+  display: flex; align-items: center; justify-content: center; gap: 6rpx; transition: color .15s, background .15s;
+  &:hover { color: $primary-hover; }
+  &.active { background: $primary; color: #fff; font-weight: 500; &:hover { color: #fff; background: $primary-hover; } }
 }
 
 .preview-tabs { display: flex; gap: 8rpx; margin: 12rpx 0; }
 .p-tab {
-  flex: 1; padding: 8rpx 0; border-radius: 6rpx; font-size: 20rpx; color: $text-2;
-  display: flex; align-items: center; justify-content: center; gap: 6rpx; background: #f7f8fa;
+  flex: 1; padding: 8rpx 0; border-radius: 12rpx; font-size: 20rpx; color: $text-2;
+  display: flex; align-items: center; justify-content: center; gap: 6rpx; background: $bg-secondary; transition: color .15s, background .15s;
+  &:hover { color: $primary-hover; }
   &.active { background: $primary-light; color: $primary; font-weight: 500; }
 }
 
@@ -609,7 +632,7 @@ $rule: #e5e6eb; $bg-page: #f7f8fa;
 .phone-car-name { display: block; font-size: 26rpx; font-weight: 600; margin-bottom: 12rpx; }
 
 /* 消息 */
-.phone-msg { display: flex; gap: 12rpx; padding: 12rpx 4rpx; border-bottom: 2rpx solid #f2f3f5; }
+.phone-msg { display: flex; gap: 12rpx; padding: 12rpx 4rpx; border-bottom: 2rpx solid #f0f0f0; }
 .phone-avatar { width: 56rpx; height: 56rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22rpx; flex-shrink: 0; }
 .phone-msg-body { flex: 1; min-width: 0; }
 .phone-msg-title { display: block; font-size: 24rpx; font-weight: 500; }
@@ -627,7 +650,7 @@ $rule: #e5e6eb; $bg-page: #f7f8fa;
 .nav-dot { width: 24rpx; height: 4rpx; border-radius: 2rpx; background: #fff; opacity: 0.6; }
 
 /* Tabbar */
-.phone-tabbar { display: flex; height: 80rpx; padding: 0 8rpx; border-top: 2rpx solid #f2f3f5; }
+.phone-tabbar { display: flex; height: 80rpx; padding: 0 8rpx; border-top: 2rpx solid #f0f0f0; }
 .p-tab-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4rpx; font-size: 18rpx; }
 .p-tab-ico { width: 28rpx; height: 28rpx; border-radius: 6rpx; }
 </style>

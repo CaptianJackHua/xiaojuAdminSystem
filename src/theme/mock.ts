@@ -5,7 +5,7 @@
 // ---------- 主题状态（已移除审核流程，4 步：草稿 → 灰度 → 全量 → 下线） ----------
 export type ThemeStatus = 'draft' | 'gray' | 'online' | 'offline'
 export type ThemePlatform = 'ios' | 'android' | 'all'
-export type ThemeType = '节日' | '活动' | '季节' | '日常' | '联名'
+export type ThemeType = string
 
 export const STATUS_LABEL: Record<ThemeStatus, string> = {
   draft: '草稿',
@@ -50,7 +50,7 @@ export interface ThemeTypeParam {
   options?: string[]
   default?: string
 }
-export const TYPE_PARAMS: Record<ThemeType, ThemeTypeParam[]> = {
+export const TYPE_PARAMS: Record<string, ThemeTypeParam[]> = {
   节日: [
     { key: 'festival-name', label: '节日名称', type: 'text', default: '春节' },
     { key: 'festival-date', label: '节日日期', type: 'date', default: '2026-02-17' },
