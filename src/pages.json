@@ -34,6 +34,22 @@
       }
     },
     {
+      "path": "pages/vehicle/list",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "车型管理", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/vehicle/editor",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "车型配置", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/vehicle-group/list",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "车型分组", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/vehicle-group/editor",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "车型分组编辑", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
+    },
+    {
       "path": "pages/device-rule/list",
       "style": { "navigationStyle": "custom", "navigationBarTitleText": "车型判断配置", "navigationBarBackgroundColor": "#ffffff", "navigationBarTextStyle": "black" }
     },

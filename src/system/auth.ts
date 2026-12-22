@@ -44,7 +44,13 @@ export const PERMISSION_GROUPS = [
       { code: 'app.view', label: '查看 App 与仪表配置' },
       { code: 'app.manage', label: '保存 App 与仪表配置' },
       { code: 'device_rule.view', label: '查看车型判断规则' },
-      { code: 'device_rule.manage', label: '维护车型判断规则' }
+      { code: 'device_rule.manage', label: '维护车型判断规则' },
+      { code: 'vehicle.view', label: '查看车型' },
+      { code: 'vehicle.manage', label: '编辑车型与 APP 功能配置' },
+      { code: 'vehicle_group.view', label: '查看车型分组' },
+      { code: 'vehicle_group.manage', label: '维护车型分组与功能模板' },
+      { code: 'vehicle_image.view', label: '查看车型图片配置' },
+      { code: 'vehicle_image.manage', label: '维护车型图片配置' }
     ]
   },
   {
@@ -95,11 +101,11 @@ function createInitialAuth(): AuthData {
       },
       {
         id: 'role-control', code: 'app_control', name: 'App 控制', builtIn: true, enabled: true,
-        permissionCodes: ['app.view', 'app.manage', 'device_rule.view', 'device_rule.manage', 'mobile.view']
+        permissionCodes: ['app.view', 'app.manage', 'device_rule.view', 'device_rule.manage', 'vehicle.view', 'vehicle.manage', 'vehicle_group.view', 'vehicle_group.manage', 'vehicle_image.view', 'vehicle_image.manage', 'mobile.view']
       },
       {
         id: 'role-viewer', code: 'viewer', name: '只读访客', builtIn: true, enabled: true,
-        permissionCodes: ['app.view', 'device_rule.view', 'theme.view', 'popup.view', 'message.view', 'mobile.view']
+        permissionCodes: ['app.view', 'device_rule.view', 'vehicle.view', 'vehicle_group.view', 'vehicle_image.view', 'theme.view', 'popup.view', 'message.view', 'mobile.view']
       }
     ],
     users: [
@@ -129,9 +135,9 @@ function loadAuth(): AuthData {
   cachedAuth.roles.forEach((role) => {
     if (!role.builtIn) return
     if (role.code === 'app_control') {
-      role.permissionCodes = [...new Set([...role.permissionCodes, 'device_rule.view', 'device_rule.manage'])]
+      role.permissionCodes = [...new Set([...role.permissionCodes, 'device_rule.view', 'device_rule.manage', 'vehicle.view', 'vehicle.manage', 'vehicle_group.view', 'vehicle_group.manage', 'vehicle_image.view', 'vehicle_image.manage'])]
     } else if (role.code === 'viewer') {
-      role.permissionCodes = [...new Set([...role.permissionCodes, 'device_rule.view'])]
+      role.permissionCodes = [...new Set([...role.permissionCodes, 'device_rule.view', 'vehicle.view', 'vehicle_group.view', 'vehicle_image.view'])]
     }
   })
   return cachedAuth

@@ -39,6 +39,10 @@ const adminGroups: NavigationGroup[] = [
     items: [
       { key: 'app', label: 'APP 功能配置', path: '/pages/index/index', permission: 'app.view' },
       { key: 'meter', label: '仪表功能配置', path: '/pages/wallpaper/index', permission: 'app.view' },
+      { key: 'vehicle-list', label: '车型管理', path: '/pages/vehicle/list', permission: 'vehicle.view' },
+      { key: 'vehicle-editor', label: '车型配置', path: '/pages/vehicle/editor', permission: 'vehicle.view', showInMenu: false, parentKey: 'vehicle-list' },
+      { key: 'vehicle-group-list', label: '车型分组', path: '/pages/vehicle-group/list', permission: 'vehicle_group.view' },
+      { key: 'vehicle-group-editor', label: '车型分组编辑', path: '/pages/vehicle-group/editor', permission: 'vehicle_group.view', showInMenu: false, parentKey: 'vehicle-group-list' },
       { key: 'device-rule-list', label: '车型判断配置', path: '/pages/device-rule/list', permission: 'device_rule.view' },
       { key: 'device-rule-editor', label: '设备规则编辑', path: '/pages/device-rule/editor', permission: 'device_rule.view', showInMenu: false, parentKey: 'device-rule-list' }
     ]
